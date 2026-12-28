@@ -3641,5 +3641,21 @@
         }).catch(function(){ loaded=true; setInterval(save,3000); document.addEventListener("click",function(){setTimeout(save,400);},true); });
     })();
     </script>
+
+    <script>
+    (function(){
+      try{
+        if(localStorage.getItem("rhc_welcome")) return;
+        var d=document.createElement("div");
+        d.style.cssText="position:fixed;inset:0;background:rgba(5,8,15,.88);z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px";
+        d.innerHTML='<div style="background:#101827;border:1px solid #d4af37;border-radius:20px;padding:28px;max-width:360px;text-align:center;color:#f5f0dc;font-family:system-ui">'
+        +'<div style="font-size:44px">🪙</div><h2 style="margin:10px 0">Selamat datang di RealHumanCoin</h2>'
+        +'<p style="color:#c9c2a8;line-height:1.6">Buktikan kamu manusia: selesaikan captcha, kumpulkan koin, staking untuk hasil lebih besar, main mini game, dan undang teman untuk bonus.</p>'
+        +'<button id="rhcStart" style="background:#d4af37;color:#101827;border:0;border-radius:14px;padding:14px 28px;font-weight:800;font-size:16px;width:100%">Mulai Main</button></div>';
+        document.body.appendChild(d);
+        document.getElementById("rhcStart").onclick=function(){ localStorage.setItem("rhc_welcome","1"); d.remove(); };
+      }catch(e){}
+    })();
+    </script>
   </body>
 </html>
