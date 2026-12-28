@@ -784,7 +784,7 @@
       <!-- ===== GAME ===== -->
       <section class="panel" id="panel-game">
         <h2>Game koin</h2>
-        <p class="sub">Koin hasil captcha bisa dimainkan: pasang taruhan dari saldo, menangkan koin lebih banyak. Kalah, taruhan hangus — sebagian masuk pool jackpot brankas. Kemenangan masuk saldo yang sama, bisa di-staking dan dikonversi ke dollar.</p>
+        <p class="sub">Koin yang sedang staking terkunci dan tidak bisa dimainkan. Koin hasil captcha bisa dimainkan: pasang taruhan dari saldo bebas, menangkan koin lebih banyak. Kalah, taruhan hangus — sebagian masuk pool jackpot brankas. Kemenangan masuk saldo yang sama, bisa di-staking dan dikonversi ke dollar.</p>
 
         <div class="stats" style="margin:0 0 12px">
           <div class="stat"><div class="k">Saldo koin</div><div class="v" id="gameBalance">0</div></div>
@@ -1046,7 +1046,7 @@
         </div>
 
         <div class="section-t">Staking aktif</div>
-        <div class="rhc-vault" id="rhcVault" aria-hidden="true">
+        <div class="rhc-vault" id="rhcVault"><div id="vaultStaked" style="position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#f5d76e;font-weight:800;font-size:18px;text-shadow:0 2px 8px #000;z-index:5">0 koin staking</div>
           <div class="rhc-halo"></div>
           <div class="rhc-door"><div class="rhc-wheel"><i></i><i></i><i></i><b></b></div></div>
           <div class="rhc-sweep"><span></span></div>
@@ -2667,7 +2667,7 @@
         f.className = "game-feedback" + (cls ? " " + cls : "");
       }
       function renderGames() {
-        $("gameBalance").textContent = fmt(S.points);
+        $("gameBalance").textContent = fmt(S.points); var vs=document.getElementById("vaultStaked"); if(vs) vs.textContent = fmt(stakedTotal()) + " koin staking";
         var p = $("gameProfit");
         p.textContent = (G.profit > 0 ? "+" : G.profit < 0 ? "−" : "") + fmt(Math.abs(G.profit));
         p.style.color = G.profit > 0 ? "var(--green)" : G.profit < 0 ? "var(--red)" : "";
@@ -3342,7 +3342,7 @@
         ["Terhitung setelah bot Telegram aktif", "Counts after the Telegram bot is live", "Cuenta cuando el bot de Telegram esté activo", "Conta após o bot do Telegram estar ativo", "Засчитается после запуска Telegram-бота", "Telegram botu yayına girince sayılır"],
         ["Selesai", "Done", "Hecho", "Concluído", "Готово", "Tamam"],
         ["Game koin", "Coin games", "Juegos de monedas", "Jogos de moedas", "Игры на монеты", "Coin oyunları"],
-        ["Koin hasil captcha bisa dimainkan: pasang taruhan dari saldo, menangkan koin lebih banyak. Kalah, taruhan hangus — sebagian masuk pool jackpot brankas. Kemenangan masuk saldo yang sama, bisa di-staking dan dikonversi ke dollar.", "Captcha coins can be played: bet from your balance and win more coins. Lose and the bet is gone — part goes to the vault jackpot pool. Winnings go to the same balance and can be staked or converted to dollars.", "Las monedas del captcha se pueden jugar: apuesta desde tu saldo y gana más monedas. Si pierdes, la apuesta se pierde y una parte va al pool del jackpot de la bóveda. Las ganancias van al mismo saldo y se pueden poner en staking o convertir a dólares.", "Moedas do captcha podem ser jogadas: aposte do seu saldo e ganhe mais moedas. Se perder, a aposta some e parte vai ao pool do jackpot do cofre. Os ganhos vão ao mesmo saldo e podem ir para staking ou virar dólares.", "Монетами с капчи можно играть: ставьте с баланса и выигрывайте больше монет. При проигрыше ставка сгорает, часть уходит в pool jackpot хранилища. Выигрыш поступает на тот же баланс, его можно отправить в staking или конвертировать в доллары.", "Captcha coinleriyle oynayabilirsin: bakiyenden bahis yap, daha çok coin kazan. Kaybedersen bahis yanar, bir kısmı kasa jackpot pooluna gider. Kazanç aynı bakiyeye girer, staking yapılabilir veya dolara çevrilebilir."],
+        ["Koin yang sedang staking terkunci dan tidak bisa dimainkan. Koin hasil captcha bisa dimainkan: pasang taruhan dari saldo bebas, menangkan koin lebih banyak. Kalah, taruhan hangus — sebagian masuk pool jackpot brankas. Kemenangan masuk saldo yang sama, bisa di-staking dan dikonversi ke dollar.", "Captcha coins can be played: bet from your balance and win more coins. Lose and the bet is gone — part goes to the vault jackpot pool. Winnings go to the same balance and can be staked or converted to dollars.", "Las monedas del captcha se pueden jugar: apuesta desde tu saldo y gana más monedas. Si pierdes, la apuesta se pierde y una parte va al pool del jackpot de la bóveda. Las ganancias van al mismo saldo y se pueden poner en staking o convertir a dólares.", "Moedas do captcha podem ser jogadas: aposte do seu saldo e ganhe mais moedas. Se perder, a aposta some e parte vai ao pool do jackpot do cofre. Os ganhos vão ao mesmo saldo e podem ir para staking ou virar dólares.", "Монетами с капчи можно играть: ставьте с баланса и выигрывайте больше монет. При проигрыше ставка сгорает, часть уходит в pool jackpot хранилища. Выигрыш поступает на тот же баланс, его можно отправить в staking или конвертировать в доллары.", "Captcha coinleriyle oynayabilirsin: bakiyenden bahis yap, daha çok coin kazan. Kaybedersen bahis yanar, bir kısmı kasa jackpot pooluna gider. Kazanç aynı bakiyeye girer, staking yapılabilir veya dolara çevrilebilir."],
         ["Saldo koin", "Coin balance", "Saldo de monedas", "Saldo de moedas", "Баланс монет", "Coin bakiyesi"],
         ["Profit sesi ini", "Session profit", "Ganancia de la sesión", "Lucro da sessão", "Прибыль сессии", "Oturum kârı"],
         ["Menang", "Wins", "Victorias", "Vitórias", "Победы", "Kazanç"],
