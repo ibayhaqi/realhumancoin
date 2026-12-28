@@ -3593,5 +3593,53 @@
       newChallenge();
       render();
     </script>
+
+    <script>
+    (function(){
+      var SB="https://ujtfoznkuywoltxeaqmi.supabase.co";
+      var KEY="sb_publishable_oOrN_LQhEB18apwp3Hdngw_kEbiaaBk";
+      var tg=window.Telegram&&window.Telegram.WebApp;
+      var user=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
+      var startParam=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||"";
+      if(!user||!user.id) return;
+      var refBy=null;
+      var m=/^ref_(\d+)$/.exec(startParam); if(m&&+m[1]!==user.id) refBy=+m[1];
+      var myRef="https://t.me/RealHumanCoinBot/Play?startapp=ref_"+user.id;
+      try{ window.REF=myRef; var ru=document.getElementById("refUrl"); if(ru) ru.textContent=myRef.replace("https://",""); }catch(e){}
+      function headers(extra){ var x={"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":"application/json"}; if(extra)for(var k in extra)x[k]=extra[k]; return x; }
+      var loaded=false, saving=false;
+      function save(){
+        if(!loaded||saving) return; saving=true;
+        var body={telegram_id:user.id,username:user.username||null,first_name:user.first_name||null,
+          coins:S.points,dollar:S.usd,staked:stakedTotal(),state:S,updated_at:new Date().toISOString()};
+        if(refBy) body.referred_by=refBy;
+        fetch(SB+"/rest/v1/players?on_conflict=telegram_id",{method:"POST",
+          headers:headers({"Prefer":"resolution=merge-duplicates"}),body:JSON.stringify(body)})
+          .then(function(){saving=false;}).catch(function(){saving=false;});
+      }
+      fetch(SB+"/rest/v1/players?telegram_id=eq."+user.id+"&select=*",{headers:headers()})
+        .then(function(r){return r.json();})
+        .then(function(rows){
+          if(rows&&rows[0]&&rows[0].state){
+            var st=rows[0].state;
+            for(var k in st){ S[k]=st[k]; }
+            if(rows[0].referred_by) refBy=rows[0].referred_by;
+            try{ render(); }catch(e){}
+          } else if(refBy){
+            // pemain baru lewat referral: bonus untuk pengundang
+            fetch(SB+"/rest/v1/players?telegram_id=eq."+refBy+"&select=coins,state",{headers:headers()})
+              .then(function(r){return r.json();}).then(function(rr){
+                if(rr&&rr[0]){ var st2=rr[0].state||{}; st2.points=(st2.points||0)+100;
+                  fetch(SB+"/rest/v1/players?telegram_id=eq."+refBy,{method:"PATCH",headers:headers(),
+                    body:JSON.stringify({coins:st2.points,state:st2,updated_at:new Date().toISOString()})}).catch(function(){});
+                }}).catch(function(){});
+          }
+          loaded=true; save();
+          setInterval(save,8000);
+          document.addEventListener("visibilitychange",function(){ if(document.hidden) save(); });
+          window.addEventListener("pagehide",save);
+        }).catch(function(){ loaded=true; setInterval(save,8000); });
+    })();
+    </script>
   </body>
 </html>
