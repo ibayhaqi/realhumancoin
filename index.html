@@ -14,6 +14,68 @@
     <style>
       button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
       body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+/* ===== RHC ANIM (Claude, 29 Des 2026) ===== */
+:root{--rhc-gold:#f5b921;--rhc-gold-hi:#ffe7a3;--rhc-gold-lo:#9a6b08}
+.rhc-vault{position:relative;height:168px;margin:14px 0;border-radius:20px;isolation:isolate;
+  background:linear-gradient(160deg,#1c1d22,#0c0d10 70%);border:1px solid #2d2a21;
+  box-shadow:inset 0 1px 0 #ffffff0d,0 8px 22px #0007}
+.rhc-halo{position:absolute;inset:0;border-radius:inherit;opacity:0;transition:opacity .6s;
+  box-shadow:0 0 26px #f5b92147,inset 0 0 34px #f5b9211f}
+.rhc-door{position:absolute;left:50%;top:50%;width:128px;height:128px;margin:-64px 0 0 -64px;
+  border-radius:50%;background:radial-gradient(circle at 35% 28%,#3b3d45,#17181d 68%);
+  border:5px solid #25262c;box-shadow:0 0 0 2px var(--rhc-gold-lo),inset 0 0 0 9px #101115,
+  inset 0 0 0 10px #f5b92159,0 7px 18px #000a}
+.rhc-wheel{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;
+  box-sizing:border-box;border-radius:50%;border:4px solid var(--rhc-gold)}
+.rhc-wheel i{position:absolute;left:25px;top:-8px;width:4px;height:70px;border-radius:4px;
+  background:linear-gradient(var(--rhc-gold-hi),var(--rhc-gold-lo),var(--rhc-gold-hi))}
+.rhc-wheel i:nth-child(2){transform:rotate(60deg)}
+.rhc-wheel i:nth-child(3){transform:rotate(120deg)}
+.rhc-wheel b{position:absolute;inset:16px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,var(--rhc-gold-hi),var(--rhc-gold-lo))}
+.rhc-sweep{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none}
+.rhc-sweep span{position:absolute;top:-20%;bottom:-20%;left:0;width:30%;opacity:0;
+  background:linear-gradient(90deg,transparent,#ffe7a31f,transparent)}
+.rhc-dust{position:absolute;bottom:16px;left:var(--x);width:3px;height:3px;border-radius:50%;
+  background:var(--rhc-gold-hi);opacity:0;pointer-events:none}
+.rhc-on .rhc-halo{opacity:1}
+.rhc-on .rhc-sweep span{animation:rhc-sweep 6s ease-in-out infinite}
+.rhc-on .rhc-dust{animation:rhc-rise 4.5s linear var(--d) infinite}
+@keyframes rhc-sweep{0%{transform:translateX(-120%) skewX(-18deg);opacity:0}10%{opacity:1}
+  45%,100%{transform:translateX(450%) skewX(-18deg);opacity:0}}
+@keyframes rhc-rise{0%{transform:translateY(0);opacity:0}20%{opacity:.8}
+  100%{transform:translateY(-105px);opacity:0}}
+.rhc-fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:9999}
+.rhc-fly{position:absolute;left:0;top:0;opacity:0;perspective:300px;will-change:transform,opacity}
+.rhc-coin{display:block;width:100%;height:100%;border-radius:50%;box-sizing:border-box;
+  background:radial-gradient(circle at 35% 30%,#fff3c4,var(--rhc-gold) 45%,var(--rhc-gold-lo));
+  border:2px solid var(--rhc-gold-hi);box-shadow:0 0 8px #f5b92180}
+.rhc-spin{animation:rhc-spin .9s linear infinite}
+@keyframes rhc-spin{to{transform:rotateY(360deg)}}
+.rhc-ring{position:absolute;left:50%;top:50%;width:min(calc(100% + 18px),440px);aspect-ratio:1;
+  transform:translate(-50%,-50%);pointer-events:none;opacity:0;transition:opacity .3s}
+.rhc-ring svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.rhc-ring circle{fill:none;stroke:var(--rhc-gold);stroke-width:3;stroke-linecap:round;
+  stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .5s ease}
+.rhc-ring b{position:absolute;right:-4px;top:-4px;padding:2px 7px;border-radius:99px;
+  font-size:12px;background:var(--rhc-gold);color:#17120a}
+.rhc-ring b:empty{display:none}
+.rhc-ring.rhc-show{opacity:1}
+.rhc-ring.rhc-lit circle{filter:drop-shadow(0 0 5px var(--rhc-gold))}
+.rhc-gold{box-shadow:0 0 0 1px #f5b92199,0 0 26px #f5b92140!important}
+.rhc-spark{position:absolute;bottom:12%;left:var(--x);width:4px;height:4px;border-radius:50%;
+  background:var(--rhc-gold-hi);opacity:0;pointer-events:none;
+  animation:rhc-rise 3.2s linear var(--d) infinite}
+.rhc-badge{position:absolute;left:50%;top:42%;width:112px;height:112px;margin:-56px 0 0 -56px;
+  display:grid;place-items:center;text-align:center;border-radius:50%;font:700 15px system-ui;
+  color:var(--rhc-gold-hi);background:#141519;border:4px solid var(--rhc-gold);
+  box-shadow:0 0 34px #f5b92166}
+.rhc-bit{position:absolute;left:0;top:0;width:5px;height:9px;background:var(--rhc-gold)}
+.rhc-off,.rhc-off *{animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce){
+  .rhc-vault *,.rhc-spark,.rhc-ring,.rhc-ring *{animation:none!important;transition:none!important}
+  .rhc-spark{display:none}
+}
     </style>
     <style>
       :root{
@@ -984,6 +1046,15 @@
         </div>
 
         <div class="section-t">Staking aktif</div>
+        <div class="rhc-vault" id="rhcVault" aria-hidden="true">
+          <div class="rhc-halo"></div>
+          <div class="rhc-door"><div class="rhc-wheel"><i></i><i></i><i></i><b></b></div></div>
+          <div class="rhc-sweep"><span></span></div>
+          <span class="rhc-dust" style="--x:18%;--d:0s"></span>
+          <span class="rhc-dust" style="--x:31%;--d:1.8s"></span>
+          <span class="rhc-dust" style="--x:69%;--d:.9s"></span>
+          <span class="rhc-dust" style="--x:83%;--d:2.7s"></span>
+        </div>
         <div id="stakeList"></div>
 
         <div class="card">
@@ -1061,6 +1132,171 @@
 
     <div class="toast" id="toast" role="status"></div>
 
+    <script>
+/* RHC ANIM — Claude 29 Des 2026; COMBO disesuaikan aturan app: x2 di 5, x3 di 15 */
+(()=>{
+  const COMBO = {x2:5, x3:15};
+  const $ = id => document.getElementById(id);
+  const mq = matchMedia('(prefers-reduced-motion: reduce)');
+  const live = new Set();
+  const rnd = (a,b) => a + Math.random()*(b-a);
+  const shown = el => !!el && !document.hidden && el.getClientRects().length > 0 &&
+    getComputedStyle(el).visibility !== 'hidden';
+  const can = el => !mq.matches && shown(el) && !!el.animate;
+  let layer, active = false;
+  function make(cls, parent){
+    const n = document.createElement('div');
+    n.className = cls; parent.appendChild(n); return n;
+  }
+  function fx(){ return layer || (layer = make('rhc-fx', document.body)); }
+  function run(node, frames, opt, done){
+    live.add(node);
+    const a = node.animate(frames, opt);
+    const end = ok => { live.delete(node); node.remove(); if(ok && done) done(); };
+    a.onfinish = () => end(true); a.oncancel = () => end(false);
+  }
+  function pulse(el, s=1.12){
+    if(!can(el)) return;
+    if(getComputedStyle(el).display === 'inline') el.style.display = 'inline-block';
+    el.animate([{scale:1},{scale:s},{scale:1}], {duration:420, easing:'ease-out'});
+  }
+  function point(el){
+    const r = el.getBoundingClientRect();
+    return {x:Math.min(Math.max(r.left+r.width/2, 12), innerWidth-12),
+            y:Math.min(Math.max(r.top+r.height/2, 12), innerHeight-12)};
+  }
+  function fly(from, to, {n=1, size=18, dur=850, spin=false, hold=0}={}, done){
+    if(!can(from) || !shown(to)) return;
+    const a = point(from), b = point(to);
+    for(let i=0;i<n;i++){
+      const w = make('rhc-fly', fx());
+      w.style.width = w.style.height = size+'px';
+      make('rhc-coin' + (spin ? ' rhc-spin' : ''), w);
+      const cx = (a.x+b.x)/2 + rnd(-70,70), cy = Math.min(a.y,b.y) - rnd(40,110);
+      const at = (x,y,s,o,off) => ({offset:off, opacity:o,
+        transform:`translate3d(${x-size/2}px,${y-size/2}px,0) scale(${s})`});
+      const frames = [at(a.x,a.y,.4,0,0), at(a.x,a.y,1,1,.08)];
+      if(hold) frames.push(at(a.x,a.y,1.15,1,hold));
+      const start = hold || .08;
+      for(let k=1;k<=12;k++){
+        const t = k/12, u = 1-t;
+        frames.push(at(u*u*a.x+2*u*t*cx+t*t*b.x, u*u*a.y+2*u*t*cy+t*t*b.y,
+          1-.4*t, k===12?0:1, start+(1-start)*t));
+      }
+      run(w, frames, {duration:dur, delay:i*75, easing:'cubic-bezier(.4,.1,.5,1)'},
+        i===n-1 ? done : null);
+    }
+  }
+  function setStakingActive(on){
+    active = !!on;
+    const v = $('rhcVault'); if(v) v.classList.toggle('rhc-on', active);
+  }
+  function stakeIn(){
+    const v = $('rhcVault'); if(!v) return;
+    const src = shown($('stakeBtn')) ? $('stakeBtn') : $('stakeAmount');
+    fly(src, v, {n:7}, () => {
+      pulse(v, 1.035);
+      const wheel = v.querySelector('.rhc-wheel');
+      if(can(wheel)) wheel.animate([{rotate:'0deg'},{rotate:'360deg'}],
+        {duration:2200, easing:'cubic-bezier(.35,0,.2,1)'});
+    });
+  }
+  function stakeClaim(){
+    const to = shown($('balance')) ? $('balance') : $('stakeAvailable');
+    fly($('rhcVault'), to, {n:7, dur:950}, () => pulse(to));
+  }
+  function captchaCorrect(){
+    const bal = $('balance');
+    pulse($('captchaReward'), 1.18);
+    fly($('coinWrap'), bal, {size:46, dur:1300, spin:true, hold:.45}, () => pulse(bal,1.16));
+  }
+  function captchaNext(){
+    const card = $('captchaCard');
+    return new Promise(resolve => {
+      if(!can(card)){ golden(false); resolve(); return; }
+      const out = card.animate([{translate:'0 0',opacity:1},{translate:'-24px 0',opacity:0}],
+        {duration:170, easing:'ease-in', fill:'forwards'});
+      setTimeout(() => {
+        golden(false); out.cancel();
+        card.animate([{translate:'24px 0',opacity:0},{translate:'0 0',opacity:1}],
+          {duration:260, easing:'ease-out'});
+        resolve();
+      }, 170);
+    });
+  }
+  function streak(n){
+    const wrap = $('coinWrap'); if(!wrap) return;
+    n = Math.max(0, Number(n)||0);
+    let ring = wrap.querySelector('.rhc-ring');
+    if(!ring){
+      if(getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
+      ring = make('rhc-ring', wrap);
+      ring.innerHTML = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" pathLength="100"/></svg><b></b>';
+      ring.getBoundingClientRect();
+    }
+    const mult = n >= COMBO.x3 ? '×3' : n >= COMBO.x2 ? '×2' : '';
+    const changed = ring.lastChild.textContent !== mult;
+    ring.classList.toggle('rhc-show', n>0);
+    ring.classList.toggle('rhc-lit', !!mult);
+    ring.querySelector('circle').style.strokeDashoffset = 100 - Math.min(n/COMBO.x3,1)*100;
+    ring.lastChild.textContent = mult;
+    if(mult && changed) pulse(ring.lastChild, 1.4);
+  }
+  function golden(on=true){
+    const card = $('captchaCard'); if(!card) return;
+    card.querySelectorAll('.rhc-spark').forEach(s => s.remove());
+    card.classList.toggle('rhc-gold', !!on);
+    if(!on || mq.matches) return;
+    if(getComputedStyle(card).position === 'static') card.style.position = 'relative';
+    [12,30,68,88].forEach((x,i) => {
+      const s = make('rhc-spark', card);
+      s.style.setProperty('--x', x+'%'); s.style.setProperty('--d', i*.7+'s');
+    });
+  }
+  function levelUp(label='Liga naik'){
+    if(document.hidden) return;
+    const b = make('rhc-badge', fx());
+    b.textContent = label;
+    if(!b.animate || mq.matches){ setTimeout(() => b.remove(), 1600); return; }
+    run(b, [{scale:.3,opacity:0},{scale:1.12,opacity:1,offset:.22},{scale:1,opacity:1,offset:.35},
+      {scale:1,opacity:1,offset:.82},{scale:.9,opacity:0}], {duration:2000, easing:'ease-out'});
+    const x = innerWidth/2, y = innerHeight*.42;
+    for(let i=0;i<26;i++){
+      const p = make('rhc-bit', fx()), dx = rnd(-160,160), up = rnd(-190,-50);
+      run(p, [
+        {transform:`translate3d(${x}px,${y}px,0)`, opacity:1},
+        {transform:`translate3d(${x+dx*.7}px,${y+up}px,0) rotate(${rnd(90,270)}deg)`, opacity:1, offset:.4},
+        {transform:`translate3d(${x+dx}px,${y+rnd(100,220)}px,0) rotate(${rnd(360,640)}deg)`, opacity:0}
+      ], {duration:rnd(1100,1700), easing:'ease-out'});
+    }
+  }
+  const acc = $('stakeAccrued');
+  if(acc){
+    const val = () => Number(acc.textContent.replace(/\D/g,''));
+    let prev = val(), last = 0;
+    new MutationObserver(() => {
+      const now = val();
+      if(active && now > prev && Date.now()-last > 900){ last = Date.now(); pulse(acc,1.05); }
+      prev = now;
+    }).observe(acc, {childList:true, characterData:true, subtree:true});
+  }
+  const seen = new Map();
+  const sync = () => seen.forEach((vis,el) =>
+    el.classList.toggle('rhc-off', !vis || document.hidden));
+  if('IntersectionObserver' in window){
+    const io = new IntersectionObserver(list => {
+      list.forEach(e => seen.set(e.target, e.isIntersecting)); sync();
+    });
+    ['rhcVault','captchaCard','coinWrap'].forEach(id => { if($(id)) io.observe($(id)); });
+  }
+  document.addEventListener('visibilitychange', () => {
+    sync();
+    if(document.hidden) live.forEach(n => n.getAnimations().forEach(a => a.cancel()));
+  });
+  window.RHCAnim = {stakeIn, stakeClaim, setStakingActive, captchaCorrect,
+    captchaNext, streak, golden, levelUp};
+})();
+    </script>
     <script>
       var S = {
         points: 0, earned: 0, taps: 0,
@@ -1237,6 +1473,7 @@
           confetti(r2.left + r2.width / 2, r2.top + 60, 60);
           chime();
           toast("Naik ke Liga " + lg.cur.name + ". Soal captcha makin sulit, hadiahnya makin besar.");
+          if (window.RHCAnim) RHCAnim.levelUp("Liga " + lg.cur.name);
           if (!S.leagueBonusUsed[lg.idx]) {
             var bonus = [0, 50, 75, 100, 150][lg.idx] || 50;
             var idx = lg.idx, lname = lg.cur.name;
@@ -1278,6 +1515,7 @@
           $("comboStreak").textContent = S.combo + " benar beruntun · combo maksimum";
           $("comboBar").style.width = "100%";
         }
+        if (window.RHCAnim) RHCAnim.streak(S.combo);
       }
 
       /* ---------- render ---------- */
@@ -1612,9 +1850,7 @@
           wrap.appendChild(f);
           setTimeout(function () { f.remove(); }, 900);
           var r = card.getBoundingClientRect();
-          [-18, 0, 18].forEach(function (off, i) {
-            setTimeout(function () { flyCoin(r.left + r.width / 2 + off, r.top + 44); }, i * 75);
-          });
+          if (window.RHCAnim) RHCAnim.captchaCorrect();
           blip(620 + Math.min(S.combo, 20) * 28, 0.14, "triangle", 0.07);
           blip(930 + Math.min(S.combo, 20) * 34, 0.12, "sine", 0.05);
           if (CH.golden) { confetti(r.left + r.width / 2, r.top + 70, 52); chime(); }
@@ -1631,7 +1867,7 @@
           if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
           render();
         }
-        setTimeout(function () { newChallenge(); }, ok ? 800 : 950);
+        setTimeout(function () { if (window.RHCAnim) RHCAnim.captchaNext().then(function(){ newChallenge(); render(); }); else newChallenge(); }, ok ? 800 : 950);
       }
 
       function buildSelectChallenge(prompt, sub, items, answerSet, targetName) {
@@ -1809,6 +2045,7 @@
           });
         }
         updateCaptchaMeta();
+        if (window.RHCAnim) RHCAnim.golden(golden);
         updateAdLabels();
         if (golden) blip(1320, 0.2, "triangle", 0.06);
       }
@@ -2211,6 +2448,7 @@
           return PLANS[st.plan].durMs > 0 && stakeMature(st, now);
         }) ? "" : "none";
         renderEstimate();
+        if (window.RHCAnim) RHCAnim.setStakingActive(S.stakes.length > 0);
         renderStakeList(now);
       }
       function renderStakeList(now) {
@@ -2268,6 +2506,7 @@
         if (amount < 1) { toast("Hasil staking belum mencapai 1 koin — tunggu sebentar."); return; }
         st.claimed += amount;
         earn(amount, "staking");
+        if (window.RHCAnim) RHCAnim.stakeClaim();
         toast("Hasil staking diklaim: +" + fmt(amount) + " koin masuk saldo.");
       }
       function convertStake(id) {
@@ -2312,6 +2551,7 @@
             chime();
             animateBalance();
             render();
+            if (window.RHCAnim) RHCAnim.stakeIn();
             toast("Staking aktif: " + fmt(amount) + " koin · " + plan.name
               + " · APY " + Math.round(apy * 100) + "%. Hasilnya berjalan tiap detik.");
           }
