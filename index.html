@@ -3613,7 +3613,7 @@
         var body={telegram_id:user.id,username:user.username||null,first_name:user.first_name||null,
           coins:S.points,dollar:S.usd,staked:stakedTotal(),state:S,updated_at:new Date().toISOString()};
         if(refBy) body.referred_by=refBy;
-        fetch(SB+"/rest/v1/players?on_conflict=telegram_id",{method:"POST",
+        fetch(SB+"/rest/v1/players?on_conflict=telegram_id",{method:"POST",keepalive:true,
           headers:headers({"Prefer":"resolution=merge-duplicates"}),body:JSON.stringify(body)})
           .then(function(){saving=false;}).catch(function(){saving=false;});
       }
@@ -3635,10 +3635,10 @@
                 }}).catch(function(){});
           }
           loaded=true; save();
-          setInterval(save,8000);
+          setInterval(save,3000); document.addEventListener("click",function(){setTimeout(save,400);},true);
           document.addEventListener("visibilitychange",function(){ if(document.hidden) save(); });
           window.addEventListener("pagehide",save);
-        }).catch(function(){ loaded=true; setInterval(save,8000); });
+        }).catch(function(){ loaded=true; setInterval(save,3000); document.addEventListener("click",function(){setTimeout(save,400);},true); });
     })();
     </script>
   </body>
