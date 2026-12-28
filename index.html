@@ -582,7 +582,7 @@
         <div class="top">
           <div class="avatar" aria-hidden="true">I</div>
           <div class="who">
-            <div class="name">ibay</div>
+            <div class="name" id="playerName">Pemain</div>
             <div class="league" id="leagueName">Liga Perunggu</div>
           </div>
           <div class="pill" title="Koin per captcha benar">
@@ -3839,7 +3839,7 @@
       var SB="https://ujtfoznkuywoltxeaqmi.supabase.co";
       var KEY="sb_publishable_oOrN_LQhEB18apwp3Hdngw_kEbiaaBk";
       var tg=window.Telegram&&window.Telegram.WebApp;
-      var user=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
+      var user=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user; if(user){var pn=document.getElementById("playerName"); if(pn) pn.textContent=user.first_name||user.username||"Pemain";}
       var startParam=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||"";
       if(!user||!user.id) return;
       var refBy=null;
