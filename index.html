@@ -2396,14 +2396,15 @@
       }
       function stakeAccrued(st, now) {
         var plan = PLANS[st.plan];
-        var elapsed = (now || Date.now()) - st.start;
-        var total;
-        if (plan.durMs > 0) {
-          total = planYield(st.principal, plan, st.apy) * Math.min(1, elapsed / plan.durMs);
-        } else {
-          total = st.principal * st.apy * (elapsed / 1000 * 7 / 60) / 365;
-        }
-        return Math.max(0, total - st.claimed);
+        now = now || Date.now();
+        var from = st.lastTick || st.start;
+        var until = plan.durMs > 0 ? Math.min(now, st.start + plan.durMs) : now;
+        var elapsed = Math.max(0, until - from);
+        var ratePerMs = plan.durMs > 0
+          ? planYield(st.principal, plan, st.apy) / plan.durMs
+          : st.principal * st.apy * (7 / 60) / 365 / 1000;
+        var bank = st.yieldBank !== undefined ? st.yieldBank : -(st.claimed || 0);
+        return Math.max(0, bank + ratePerMs * elapsed);
       }
       function stakeMature(st, now) {
         var plan = PLANS[st.plan];
@@ -2484,18 +2485,34 @@
             + '<div class="bar" style="margin-top:12px"><i style="width:' + pct + '%;background:linear-gradient(90deg,var(--green),#3ecf7c)"></i></div>'
             + '<div class="stake-meta"><span>Hasil berjalan <b>+' + fmt(acc) + ' koin</b></span>'
             + '<span>Nilai konversi <b>' + fmtUSD(convCoins / COINS_PER_USD) + '</b></span></div>'
+            + '<div class="amount-row" style="margin-top:12px">'
+            + '<input data-claim-amount="' + st.id + '" type="text" inputmode="numeric" autocomplete="off" placeholder="Jumlah koin diklaim" aria-label="Jumlah koin diklaim" style="flex:1;min-width:0">'
+            + '<button class="btn ghost" data-partial-stake="' + st.id + '"' + (mature ? "" : " disabled") + '>Klaim sebagian</button></div>'
             + '<div class="stake-actions">'
             + '<button class="btn ghost" data-claim-stake="' + st.id + '"' + (acc >= 1 ? "" : " disabled") + '>Klaim hasil +' + fmt(Math.floor(acc)) + '</button>'
             + '<button class="btn green" data-convert-stake="' + st.id + '"' + (mature ? "" : " disabled") + '>'
             + (mature ? "Konversi ke " + fmtUSD(convCoins / COINS_PER_USD) : "Terkunci " + fmtClock(remain)) + '</button>'
             + '</div></div>';
         });
+        var savedInputs = {}, focusId = null;
+        Array.prototype.forEach.call(document.querySelectorAll("[data-claim-amount]"), function (inp) {
+          savedInputs[inp.getAttribute("data-claim-amount")] = inp.value;
+          if (document.activeElement === inp) focusId = inp.getAttribute("data-claim-amount");
+        });
         $("stakeList").innerHTML = html;
+        Array.prototype.forEach.call(document.querySelectorAll("[data-claim-amount]"), function (inp) {
+          var v = savedInputs[inp.getAttribute("data-claim-amount")];
+          if (v) inp.value = v;
+          if (focusId === inp.getAttribute("data-claim-amount")) inp.focus();
+        });
         Array.prototype.forEach.call(document.querySelectorAll("[data-claim-stake]"), function (b) {
           b.addEventListener("click", function () { claimStakeYield(+b.getAttribute("data-claim-stake")); });
         });
         Array.prototype.forEach.call(document.querySelectorAll("[data-convert-stake]"), function (b) {
           b.addEventListener("click", function () { convertStake(+b.getAttribute("data-convert-stake")); });
+        });
+        Array.prototype.forEach.call(document.querySelectorAll("[data-partial-stake]"), function (b) {
+          b.addEventListener("click", function () { partialClaimStake(+b.getAttribute("data-partial-stake")); });
         });
       }
       function claimStakeYield(id) {
@@ -2503,10 +2520,36 @@
         if (!st) return;
         var amount = Math.floor(stakeAccrued(st));
         if (amount < 1) { toast("Hasil staking belum mencapai 1 koin — tunggu sebentar."); return; }
-        st.claimed += amount;
+        st.claimed = 0; st.yieldBank = stakeAccrued(st) - amount; st.lastTick = Date.now();
         earn(amount, "staking");
         if (window.RHCAnim) RHCAnim.stakeClaim();
         toast("Hasil staking diklaim: +" + fmt(amount) + " koin masuk saldo.");
+      }
+      function partialClaimStake(id) {
+        var st = S.stakes.filter(function (x) { return x.id === id; })[0];
+        if (!st) return;
+        if (!stakeMature(st)) { toast("Masih terkunci — tunggu masa kuncinya selesai."); return; }
+        var inp = document.querySelector('[data-claim-amount="' + id + '"]');
+        var amount = parseInt(((inp && inp.value) || "").replace(/[^0-9]/g, ""), 10);
+        var total = st.principal + Math.floor(stakeAccrued(st));
+        if (isNaN(amount) || amount < 1) { toast("Isi jumlah koin yang mau diklaim dulu."); return; }
+        if (amount > total) { toast("Maksimal klaim " + fmt(total) + " koin dari staking ini."); return; }
+        var remaining = total - amount;
+        var usd = amount / COINS_PER_USD;
+        S.usd += usd;
+        S.convertedCoins += amount;
+        if (remaining < 1) {
+          S.stakes = S.stakes.filter(function (x) { return x.id !== id; });
+        } else {
+          st.principal = remaining;
+          st.claimed = 0; st.yieldBank = 0; st.lastTick = Date.now();
+        }
+        confetti(innerWidth / 2, innerHeight / 3, 40);
+        chime();
+        if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
+        render();
+        toast(fmt(amount) + " koin diklaim jadi " + fmtUSD(usd) + "."
+          + (remaining >= 1 ? " Sisa " + fmt(remaining) + " koin tetap staking." : " Staking selesai."));
       }
       function convertStake(id) {
         var st = S.stakes.filter(function (x) { return x.id === id; })[0];
