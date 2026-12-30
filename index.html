@@ -989,6 +989,7 @@
           <div class="usd" id="usdBalance">$0,00</div>
           <div class="rate">Kurs konversi: 1.000 koin = $1,00 — lebih mahal karena tiap koin didapat dari menyelesaikan captcha, bukan tap asal.</div>
           <div class="conv" id="usdConverted">Belum ada koin yang dikonversi ke dollar.</div>
+          <div class="conv">Minimal penarikan pemain: 20 USDT (20.000 koin).</div>
         </div>
 
         <div class="stats" style="margin:0 0 12px">
@@ -2377,7 +2378,7 @@
 
 
       /* ---------- staking: lock coins, earn yield, convert to dollar ---------- */
-      var COINS_PER_USD = 1000;
+      var COINS_PER_USD = 1000, MIN_WITHDRAW_USDT = 20;
       var PLANS = {
         flex: { name: "Fleksibel", days: 0, apy: 0.12, durMs: 0 },
         d7:   { name: "Kunci 7 hari", days: 7, apy: 0.25, durMs: 60000 },
@@ -3389,6 +3390,7 @@
         ["Staking koin", "Coin staking", "Staking de monedas", "Staking de moedas", "Staking монет", "Coin staking"],
         ["Kunci koinmu, dapat hasil selama staking, lalu konversi jadi dollar. Makin lama dikunci, APY makin besar.", "Lock your coins, earn while staking, then convert to dollars. Longer lock, bigger APY.", "Bloquea tus monedas, gana durante el staking y convierte a dólares. Cuanto más tiempo, mayor APY.", "Trave suas moedas, ganhe durante o staking e converta para dólares. Quanto maior o prazo, maior o APY.", "Блокируйте монеты, получайте доход в staking и конвертируйте в доллары. Чем дольше срок, тем больше APY.", "Coinlerini kilitle, staking süresince kazan, sonra dolara çevir. Süre uzadıkça APY büyür."],
         ["Saldo dollar", "Dollar balance", "Saldo en dólares", "Saldo em dólares", "Баланс в долларах", "Dolar bakiyesi"],
+        ["Minimal penarikan pemain: 20 USDT (20.000 koin).", "Minimum player withdrawal: 20 USDT (20,000 coins).", "Retiro mínimo del jugador: 20 USDT (20.000 monedas).", "Saque mínimo do jogador: 20 USDT (20.000 moedas).", "Минимальный вывод для игрока: 20 USDT (20 000 монет).", "Oyuncu minimum çekimi: 20 USDT (20.000 coin)."],
         ["Kurs konversi: 1.000 koin = $1,00 — lebih mahal karena tiap koin didapat dari menyelesaikan captcha, bukan tap asal.", "Conversion rate: 1.000 coins = $1,00 — worth more because each coin comes from solving a captcha, not random tapping.", "Tipo de cambio: 1.000 monedas = $1,00 — vale más porque cada moneda viene de resolver un captcha, no de tocar sin más.", "Taxa de conversão: 1.000 moedas = $1,00 — vale mais porque cada moeda vem de resolver um captcha, não de tocar à toa.", "Курс конвертации: 1.000 монет = $1,00 — дороже, потому что каждая монета получена за решение капчи, а не за случайные нажатия.", "Dönüşüm kuru: 1.000 coin = $1,00 — her coin rastgele dokunmaktan değil captcha çözmekten geldiği için daha değerli."],
         ["Belum ada koin yang dikonversi ke dollar.", "No coins converted to dollars yet.", "Aún no hay monedas convertidas a dólares.", "Nenhuma moeda convertida para dólares ainda.", "Монеты в доллары пока не конвертировались.", "Henüz dolara çevrilen coin yok."],
         ["Koin tersedia", "Available coins", "Monedas disponibles", "Moedas disponíveis", "Доступные монеты", "Kullanılabilir coin"],
