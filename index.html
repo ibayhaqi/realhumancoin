@@ -943,7 +943,7 @@
         <h2>Undang teman</h2>
         <p class="sub">Teman yang bergabung lewat link kamu memberi bonus untuk kalian berdua.</p>
         <div class="bonus-grid">
-          <div class="bonus"><div class="v"><span class="coin-mini"></span>+100</div><div class="k">untuk kamu, per teman yang bergabung</div></div>
+          <div class="bonus"><div class="v"><span class="coin-mini"></span>+1.000</div><div class="k">untuk kamu, per teman yang bergabung</div></div>
           <div class="bonus"><div class="v"><span class="coin-mini"></span>+100</div><div class="k">untuk temanmu, sebagai modal awal</div></div>
         </div>
         <div class="card">
@@ -1318,7 +1318,7 @@
       var MILESTONES = [100, 500, 1000, 2500, 5000, 10000, 25000, 50000];
       var CAPTCHA_COST = 10, REFRESH_COST = 5, GOLDEN_MULT = 5;
       /* ekonomi: captcha sumber utama (+10/soal, emas x5); iklan & bonus lain kecil */
-      var AD_COIN_REWARD = 100, REF_BONUS = 100;
+      var AD_COIN_REWARD = 100, REF_BONUS = 1000, FRIEND_BONUS = 100;
       var milestoneHit = {};
       var ICONS = {
         tap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11.5a5.5 5.5 0 1 1 6 0"/><path d="M12 2v3M4.9 4.9l2.1 2.1M19.1 4.9 17 7"/></svg>',
@@ -1564,7 +1564,7 @@
         $("refDoubleBtn").disabled = S.refDouble;
         $("refDoubleBtn").textContent = S.refDouble ? "Aktif" : "Aktifkan";
         $("refDoubleBtn").className = S.refDouble ? "btn done" : "btn";
-        if (S.refDouble) $("refDoubleStatus").textContent = "Aktif — teman berikutnya dapat +" + fmt(REF_BONUS * 2) + " koin modal awal.";
+        if (S.refDouble) $("refDoubleStatus").textContent = "Aktif — teman berikutnya dapat +" + fmt(FRIEND_BONUS * 2) + " koin modal awal.";
         updateAdLabels();
         renderCombo(); renderDaily(); renderTasks(); renderBoosts(); renderStaking(); renderGames();
       }
@@ -2301,14 +2301,14 @@
       function adRefDouble() {
         if (S.refDouble) { toast("Bonus teman ×2 sudah aktif."); return; }
         playAd({
-          rewardLabel: "Hadiah: bonus teman berikutnya ×2 (+" + fmt(REF_BONUS * 2) + " koin)",
+          rewardLabel: "Hadiah: bonus teman berikutnya ×2 (+" + fmt(FRIEND_BONUS * 2) + " koin)",
           headline: "Bonus teman ×2",
           claimLabel: "Aktifkan bonus ×2",
           onReward: function () {
             S.refDouble = true;
             confetti(innerWidth / 2, innerHeight / 3, 40);
             chime();
-            toast("Bonus teman ×2 aktif — teman berikutnya dapat +" + fmt(REF_BONUS * 2) + " koin.");
+            toast("Bonus teman ×2 aktif — teman berikutnya dapat +" + fmt(FRIEND_BONUS * 2) + " koin.");
             render();
           }
         });
@@ -3864,10 +3864,11 @@
             if(rows[0].referred_by) refBy=rows[0].referred_by;
             try{ render(); }catch(e){}
           } else if(refBy){
-            // pemain baru lewat referral: bonus untuk pengundang
+            // pemain baru lewat referral: modal awal +100, pengundang +1.000
+            S.points+=100;
             fetch(SB+"/rest/v1/players?telegram_id=eq."+refBy+"&select=coins,state",{headers:headers()})
               .then(function(r){return r.json();}).then(function(rr){
-                if(rr&&rr[0]){ var st2=rr[0].state||{}; st2.points=(st2.points||0)+100;
+                if(rr&&rr[0]){ var st2=rr[0].state||{}; st2.points=(st2.points||0)+1000; if(st2.refDouble){ st2.refDouble=false; S.points+=100; }
                   fetch(SB+"/rest/v1/players?telegram_id=eq."+refBy,{method:"PATCH",headers:headers(),
                     body:JSON.stringify({coins:st2.points,state:st2,updated_at:new Date().toISOString()})}).catch(function(){});
                 }}).catch(function(){});
