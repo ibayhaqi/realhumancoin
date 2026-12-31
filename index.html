@@ -696,6 +696,7 @@
           <div id="txList"></div>
         </div>
 
+        <div class="card ad-card bonus-ad-card"><span class="ad-tag">Iklan berhadiah</span><div class="task"><div><div class="t">Tonton iklan, dapat +100 koin</div><div class="d">Hadiah masuk setelah iklan selesai ditonton.</div></div><button class="btn bonusAdBtn">Tonton</button></div></div>
         <button class="game-banner" id="gameBanner">
           <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4.7 4.7 0 0 0-4.6 5.6l.9 4.9A3 3 0 0 0 8 17.3L9.6 15h4.8l1.6 2.3a3 3 0 0 0 5-1.8l.9-4.9A4.7 4.7 0 0 0 17.3 5z"/></svg></span>
           <span>
@@ -710,6 +711,8 @@
       <section class="panel" id="panel-tugas">
         <h2>Tugas &amp; hadiah</h2>
         <p class="sub">Klaim hadiah harian, selesaikan tugas, buka peti, dan gandakan hadiah lewat iklan.</p>
+        <div class="card ad-card bonus-ad-card"><span class="ad-tag">Iklan berhadiah</span><div class="task"><div><div class="t">Tonton iklan, dapat +100 koin</div><div class="d">Hadiah masuk setelah iklan selesai ditonton.</div></div><button class="btn bonusAdBtn">Tonton</button></div></div>
+        
 
         <div class="card">
           <div class="task">
@@ -788,6 +791,8 @@
       <section class="panel" id="panel-game">
         <h2>Game koin</h2>
         <p class="sub">Koin yang sedang staking terkunci dan tidak bisa dimainkan. Koin hasil captcha bisa dimainkan: pasang taruhan dari saldo bebas, menangkan koin lebih banyak. Kalah, taruhan hangus — sebagian masuk pool jackpot brankas. Kemenangan masuk saldo yang sama, bisa di-staking dan dikonversi ke dollar.</p>
+        <div class="card ad-card bonus-ad-card"><span class="ad-tag">Iklan berhadiah</span><div class="task"><div><div class="t">Tonton iklan, dapat +100 koin</div><div class="d">Hadiah masuk setelah iklan selesai ditonton.</div></div><button class="btn bonusAdBtn">Tonton</button></div></div>
+        
 
         <div class="stats" style="margin:0 0 12px">
           <div class="stat"><div class="k">Saldo koin</div><div class="v" id="gameBalance">0</div></div>
@@ -926,6 +931,8 @@
       <section class="panel" id="panel-boost">
         <h2>Boost</h2>
         <p class="sub">Tukar koin untuk hadiah captcha lebih besar dan energi lebih banyak — atau ambil jalan pintasnya lewat iklan.</p>
+        <div class="card ad-card bonus-ad-card"><span class="ad-tag">Iklan berhadiah</span><div class="task"><div><div class="t">Tonton iklan, dapat +100 koin</div><div class="d">Hadiah masuk setelah iklan selesai ditonton.</div></div><button class="btn bonusAdBtn">Tonton</button></div></div>
+        
 
         <div class="card ad-card">
           <span class="ad-tag">Iklan berhadiah</span>
@@ -947,6 +954,8 @@
       <section class="panel" id="panel-teman">
         <h2>Undang teman</h2>
         <p class="sub">Teman yang bergabung lewat link kamu memberi bonus untuk kalian berdua.</p>
+        <div class="card ad-card bonus-ad-card"><span class="ad-tag">Iklan berhadiah</span><div class="task"><div><div class="t">Tonton iklan, dapat +100 koin</div><div class="d">Hadiah masuk setelah iklan selesai ditonton.</div></div><button class="btn bonusAdBtn">Tonton</button></div></div>
+        
         <div class="bonus-grid">
           <div class="bonus"><div class="v"><span class="coin-mini"></span>+1.000</div><div class="k">untuk kamu, per teman yang bergabung</div></div>
           <div class="bonus"><div class="v"><span class="coin-mini"></span>+100</div><div class="k">untuk temanmu, sebagai modal awal</div></div>
@@ -988,6 +997,8 @@
       <section class="panel" id="panel-staking">
         <h2>Staking koin</h2>
         <p class="sub">Kunci koinmu, dapat hasil selama staking, lalu konversi jadi dollar. Makin lama dikunci, APY makin besar.</p>
+        <div class="card ad-card bonus-ad-card"><span class="ad-tag">Iklan berhadiah</span><div class="task"><div><div class="t">Tonton iklan, dapat +100 koin</div><div class="d">Hadiah masuk setelah iklan selesai ditonton.</div></div><button class="btn bonusAdBtn">Tonton</button></div></div>
+        
 
         <div class="card wallet-card">
           <div class="k">Saldo dollar</div>
@@ -1307,7 +1318,7 @@
         perTap: 10, energy: 100, energyMax: 100,
         multitapLvl: 0, energyLvl: 0, refillsLeft: 3,
         claimed: {}, dailyClaimed: false, dailyDoubleUsed: false,
-        adsLeft: 5, turboAdsLeft: 3, energyAdsLeft: 5, chestAdsLeft: 3, goldenAdsLeft: 2,
+        adsLeft: 15, turboAdsLeft: 5, energyAdsLeft: 10, chestAdsLeft: 5, goldenAdsLeft: 3,
         turboUntil: 0, turboWasActive: false, goldenNext: false,
         adUpgradeUsed: {}, leagueBonusUsed: {}, refDouble: false,
         combo: 0, comboTimer: 0, sound: true,
@@ -1546,6 +1557,8 @@
 
       /* ---------- render ---------- */
       function render() {
+        var todayKey = new Date().toDateString();
+        if (S.adDay !== todayKey) { S.adDay = todayKey; S.adsLeft = 15; S.turboAdsLeft = 5; S.energyAdsLeft = 10; S.chestAdsLeft = 5; S.goldenAdsLeft = 3; }
         renderTx();
         var lg = league();
         $("leagueName").textContent = "Liga " + lg.cur.name;
@@ -2366,6 +2379,7 @@
 
       /* wire every ad entry point */
       $("watchAd").addEventListener("click", adWatchCoins);
+      Array.prototype.forEach.call(document.querySelectorAll(".bonusAdBtn"), function(b){ b.addEventListener("click", adWatchCoins); });
       $("turboBtn").addEventListener("click", adTurbo);
       $("energyAdBtn").addEventListener("click", adEnergy);
       $("chestAdBtn").addEventListener("click", adChest);
