@@ -3919,6 +3919,8 @@
                 }}).catch(function(){});
           }
           loaded=true; save();
+          function updateRefCount(){ fetch(SB+"/rest/v1/players?referred_by=eq."+user.id+"&select=telegram_id",{headers:headers()}).then(function(r){return r.json();}).then(function(rr){ if(Array.isArray(rr)){ var n=rr.length; var rn=document.getElementById("refNum"); if(rn) rn.textContent=n; var rc=document.getElementById("refCount"); if(rc) rc.textContent=n>0?(n+" teman bergabung lewat link kamu."):"Belum ada — bagikan link di atas untuk mulai."; } }).catch(function(){}); }
+          updateRefCount(); setInterval(updateRefCount,30000);
           setInterval(save,3000); document.addEventListener("click",function(){setTimeout(save,400);},true);
           document.addEventListener("visibilitychange",function(){ if(document.hidden) save(); });
           window.addEventListener("pagehide",save);
