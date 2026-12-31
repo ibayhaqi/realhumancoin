@@ -1393,8 +1393,11 @@
         return S.stakes.reduce(function (a, st) { return a + st.principal; }, 0);
       }
       function totalCoins() { return S.points + stakedTotal(); }
+      /* liga dari total seumur akun: koin bebas + staking + yang sudah dikonversi ke dollar.
+         Konversi tidak pernah menurunkan liga pemain. */
+      function leagueTotal() { return totalCoins() + (S.convertedCoins || 0); }
       function league() {
-        var cur = LEAGUES[0], next = null, total = totalCoins();
+        var cur = LEAGUES[0], next = null, total = leagueTotal();
         for (var i = 0; i < LEAGUES.length; i++) {
           if (total >= LEAGUES[i].at) { cur = LEAGUES[i]; next = LEAGUES[i + 1] || null; }
         }
@@ -1604,9 +1607,9 @@
         if (!countAnim) { shownPoints = S.points; $("balance").textContent = fmt(S.points); }
         if (lg.next) {
           var span = lg.next.at - lg.cur.at;
-          $("levelBar").style.width = Math.min(100, ((totalCoins() - lg.cur.at) / span) * 100) + "%";
+          $("levelBar").style.width = Math.min(100, ((leagueTotal() - lg.cur.at) / span) * 100) + "%";
           $("levelNext").textContent = fmt(lg.next.at) + " koin";
-          $("statNext").textContent = short(lg.next.at - totalCoins());
+          $("statNext").textContent = short(lg.next.at - leagueTotal());
         } else {
           $("levelBar").style.width = "100%";
           $("levelNext").textContent = "Liga tertinggi";
