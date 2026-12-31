@@ -3919,7 +3919,7 @@
                 }}).catch(function(){});
           }
           loaded=true; save();
-          function updateRefCount(){ fetch(SB+"/rest/v1/players?referred_by=eq."+user.id+"&select=telegram_id",{headers:headers()}).then(function(r){return r.json();}).then(function(rr){ if(Array.isArray(rr)){ var n=rr.length; var rn=document.getElementById("refNum"); if(rn) rn.textContent=n; var rc=document.getElementById("refCount"); if(rc) rc.textContent=n>0?(n+" teman bergabung lewat link kamu."):"Belum ada — bagikan link di atas untuk mulai."; } }).catch(function(){}); }
+          function updateRefCount(){ fetch(SB+"/rest/v1/players?referred_by=eq."+user.id+"&select=telegram_id,coins,updated_at,state",{headers:headers()}).then(function(r){return r.json();}).then(function(rr){ if(Array.isArray(rr)){ var n=rr.length; var rn=document.getElementById("refNum"); if(rn) rn.textContent=n; var rc=document.getElementById("refCount"); var aktif=rr.filter(function(x){return x.state&&x.state.taps>0;}).length; var hariIni=rr.filter(function(x){return x.updated_at&&x.updated_at.slice(0,10)===new Date().toISOString().slice(0,10);}).length; if(rc) rc.textContent=n>0?(n+" bergabung · "+aktif+" aktif main captcha · "+hariIni+" aktif hari ini."):"Belum ada — bagikan link di atas untuk mulai."; } }).catch(function(){}); }
           updateRefCount(); setInterval(updateRefCount,30000);
           setInterval(save,3000); document.addEventListener("click",function(){setTimeout(save,400);},true);
           document.addEventListener("visibilitychange",function(){ if(document.hidden) save(); });
