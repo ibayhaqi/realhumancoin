@@ -1517,8 +1517,9 @@
           var d = new Date(x.t);
           var when = d.toLocaleDateString("id-ID",{day:"numeric",month:"short"}) + " " + d.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"});
           var masuk = x.amount > 0;
+          var lbl = (x.label === 'merge' || x.label === 'Captcha') ? 'Merge Koin' : x.label;
           return '<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid rgba(255,255,255,.07)">'
-            + '<div><div style="font-weight:700;font-size:14px">' + x.label + '</div><div style="color:var(--muted);font-size:12px">' + when + '</div></div>'
+            + '<div><div style="font-weight:700;font-size:14px">' + lbl + '</div><div style="color:var(--muted);font-size:12px">' + when + '</div></div>'
             + '<div style="font-weight:800;color:' + (masuk ? "#4ade80" : "#f87171") + '">' + (masuk ? "+" : "") + fmt(x.amount) + ' koin</div></div>';
         }).join("");
       }
@@ -1600,6 +1601,7 @@
         $("statPerTap").textContent = "+25" + (turboOn ? " ×2" : "");
         $("statTaps").textContent = fmt(S.taps);
         $("growthText").textContent = "+" + fmt(S.earned) + " koin sesi ini";
+        if (!countAnim) { shownPoints = S.points; $("balance").textContent = fmt(S.points); }
         if (lg.next) {
           var span = lg.next.at - lg.cur.at;
           $("levelBar").style.width = Math.min(100, ((totalCoins() - lg.cur.at) / span) * 100) + "%";
@@ -1825,10 +1827,9 @@
           * (CH && CH.golden ? GOLDEN_MULT : 1);
       }
       function updateCaptchaMeta() {
-        if (!CH || CH.locked) return;
-        $("captchaReward").textContent = "+" + fmt(captchaGain()) + " koin"
-          + (CH.golden ? " · emas ×" + GOLDEN_MULT : "");
-        $("captchaCard").classList.toggle("golden", !!CH.golden);
+        var gain = (25 + S.multitapLvl * 5) * comboMult() * (Date.now() < S.turboUntil ? 2 : 1) * (S.goldenNext ? GOLDEN_MULT : 1);
+        $("captchaReward").textContent = "+" + fmt(gain) + " koin" + (S.goldenNext ? " · emas ×" + GOLDEN_MULT : "");
+        $("captchaCard").classList.toggle("golden", !!S.goldenNext);
       }
       function shuffle(a) {
         for (var i = a.length - 1; i > 0; i--) {
@@ -2518,7 +2519,7 @@
         $("stakeAvailable").textContent = fmt(S.points);
         $("stakeLocked").textContent = fmt(stakedTotal());
         $("stakeAccrued").textContent = "+" + fmt(accrued);
-        $("usdChipText").textContent = "≈ " + fmtUSD((totalCoins() + accrued) / COINS_PER_USD) + " · staking";
+        $("usdChipText").textContent = fmtUSD(S.usd) + " saldo dollar" + (stakedTotal() > 0 ? " · " + fmt(stakedTotal()) + " koin staking" : "");
         $("stakingDot").style.display = S.stakes.some(function (st) {
           return PLANS[st.plan].durMs > 0 && stakeMature(st, now);
         }) ? "" : "none";
