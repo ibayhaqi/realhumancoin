@@ -1367,6 +1367,9 @@
         shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>'
       };
       var TASKS = [
+        { id: "channel", icon: "users", title: "Follow channel RealHumanCoin", reward: 100,
+          note: "Buka channel, ikuti, lalu kembali untuk klaim", link: "https://t.me/RealHumanCoinOfficial",
+          ready: function () { return !!S.channelOpened; } },
         { id: "cap10", icon: "shield", title: "Merge 10 kali", reward: 20, goal: 10,
           ready: function () { return S.taps >= 10; } },
         { id: "cap50", icon: "flame", title: "Merge 50 kali", reward: 75, goal: 50,
@@ -1727,12 +1730,22 @@
             + (done
               ? '<button class="btn done" disabled>Selesai</button>'
               : '<div class="btn-col">'
+                + (t.link ? '<button class="btn small" data-openlink="' + t.link + '">Buka channel</button>' : '')
                 + '<button class="btn small" data-claim="' + t.id + '" data-mult="1"' + (ready ? '' : ' disabled') + '>Klaim +' + fmt(t.reward) + '</button>'
                 + '<button class="btn small ghost" data-claim="' + t.id + '" data-mult="2"' + (ready ? '' : ' disabled') + '>×2 +' + fmt(t.reward * 2) + ' · iklan</button>'
                 + '</div>')
             + '</div></div>';
         });
         $("taskList").innerHTML = html;
+        Array.prototype.forEach.call(document.querySelectorAll("[data-openlink]"), function (b) {
+          b.addEventListener("click", function () {
+            S.channelOpened = true;
+            var url = b.getAttribute("data-openlink");
+            if (window.Telegram && Telegram.WebApp && Telegram.WebApp.openTelegramLink) Telegram.WebApp.openTelegramLink(url);
+            else window.open(url, "_blank");
+            render();
+          });
+        });
         Array.prototype.forEach.call(document.querySelectorAll("[data-claim]"), function (b) {
           b.addEventListener("click", function (e) {
             var t = TASKS.filter(function (x) { return x.id === b.getAttribute("data-claim"); })[0];
@@ -3461,6 +3474,9 @@
         ["Merge 10 kali", "Merge 10 times", "Fusiona 10 veces", "Mescle 10 vezes", "Слейте 10 раз", "10 kez birleştir"],
         ["Merge 50 kali", "Merge 50 times", "Fusiona 50 veces", "Mescle 50 vezes", "Слейте 50 раз", "50 kez birleştir"],
         ["Merge 200 kali", "Merge 200 times", "Fusiona 200 veces", "Mescle 200 vezes", "Слейте 200 раз", "200 kez birleştir"],
+        ["Follow channel RealHumanCoin", "Follow the RealHumanCoin channel", "Sigue el canal de RealHumanCoin", "Siga o canal RealHumanCoin", "Подпишитесь на канал RealHumanCoin", "RealHumanCoin kanalını takip et"],
+        ["Buka channel, ikuti, lalu kembali untuk klaim", "Open the channel, follow it, then come back to claim", "Abre el canal, síguelo y vuelve para reclamar", "Abra o canal, siga e volte para resgatar", "Откройте канал, подпишитесь и вернитесь за наградой", "Kanalı aç, takip et, sonra ödülü almak için geri dön"],
+        ["Buka channel", "Open channel", "Abrir canal", "Abrir canal", "Открыть канал", "Kanalı aç"],
         ["Undang 1 teman", "Invite 1 friend", "Invita a 1 amigo", "Convide 1 amigo", "Пригласите 1 друга", "1 arkadaş davet et"],
         ["Terhitung otomatis saat teman bergabung", "Counts after the Telegram bot is live", "Cuenta cuando el bot de Telegram esté activo", "Conta após o bot do Telegram estar ativo", "Засчитается после запуска Telegram-бота", "Telegram botu yayına girince sayılır"],
         ["Selesai", "Done", "Hecho", "Concluído", "Готово", "Tamam"],
