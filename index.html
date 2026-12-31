@@ -690,10 +690,13 @@
         </div>
 
         <p class="hint" id="tapHint">Selesaikan captcha untuk mendapatkan koin. Kurs 1.000 koin = $1. Jawab benar beruntun untuk combo, dan peti emas yang muncul jangan dilewatkan.</p>
-        <div class="card" style="margin-top:14px;text-align:left">
-          <div style="font-weight:800;font-size:16px;margin-bottom:4px">Riwayat koin</div>
-          <div style="color:var(--muted);font-size:13px;margin-bottom:10px">Masuk dan keluar · 48 jam terakhir</div>
-          <div id="txList"></div>
+        <div class="card" id="txCard" style="margin-top:14px;text-align:left;cursor:pointer">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><div style="font-weight:800;font-size:16px">Riwayat koin</div>
+            <div style="color:var(--muted);font-size:13px">Masuk dan keluar · 48 jam terakhir</div></div>
+            <div id="txChevron" style="font-size:20px;color:var(--muted)">▾</div>
+          </div>
+          <div id="txList" style="display:none;margin-top:10px"></div>
         </div>
 
         <div class="card ad-card bonus-ad-card"><span class="ad-tag">Iklan berhadiah</span><div class="task"><div><div class="t">Tonton iklan, dapat +100 koin</div><div class="d">Hadiah masuk setelah iklan selesai ditonton.</div></div><button class="btn bonusAdBtn">Tonton</button></div></div>
@@ -2379,6 +2382,7 @@
 
       /* wire every ad entry point */
       $("watchAd").addEventListener("click", adWatchCoins);
+      $("txCard").addEventListener("click", function(){ var l=$("txList"); var open=l.style.display!=="none"; l.style.display=open?"none":"block"; $("txChevron").textContent=open?"▾":"▴"; });
       Array.prototype.forEach.call(document.querySelectorAll(".bonusAdBtn"), function(b){ b.addEventListener("click", adWatchCoins); });
       $("turboBtn").addEventListener("click", adTurbo);
       $("energyAdBtn").addEventListener("click", adEnergy);
