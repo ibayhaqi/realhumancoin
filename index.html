@@ -690,6 +690,11 @@
         </div>
 
         <p class="hint" id="tapHint">Selesaikan captcha untuk mendapatkan koin. Kurs 1.000 koin = $1. Jawab benar beruntun untuk combo, dan peti emas yang muncul jangan dilewatkan.</p>
+        <div class="card" style="margin-top:14px;text-align:left">
+          <div style="font-weight:800;font-size:16px;margin-bottom:4px">Riwayat koin</div>
+          <div style="color:var(--muted);font-size:13px;margin-bottom:10px">Masuk dan keluar · 48 jam terakhir</div>
+          <div id="txList"></div>
+        </div>
 
         <button class="game-banner" id="gameBanner">
           <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4.7 4.7 0 0 0-4.6 5.6l.9 4.9A3 3 0 0 0 8 17.3L9.6 15h4.8l1.6 2.3a3 3 0 0 0 5-1.8l.9-4.9A4.7 4.7 0 0 0 17.3 5z"/></svg></span>
@@ -1453,8 +1458,30 @@
       }
 
       /* ---------- earning ---------- */
+      var TX_LABELS = { captcha:"Captcha", ad:"Iklan / bonus", task:"Misi", daily:"Hadiah harian", game:"Kemenangan game", staking:"Hasil staking", referral:"Bonus referral", boost:"Upgrade boost", stake:"Staking koin", bet:"Taruhan game", convert:"Konversi ke dollar" };
+      function txLog(amount, source) {
+        if (!amount) return;
+        if (!Array.isArray(S.txHistory)) S.txHistory = [];
+        S.txHistory.unshift({ t: Date.now(), amount: amount, label: TX_LABELS[source] || source || "Koin" });
+        var cutoff = Date.now() - 48 * 3600 * 1000;
+        S.txHistory = S.txHistory.filter(function (x) { return x.t >= cutoff; }).slice(0, 200);
+      }
+      function renderTx() {
+        var el = $("txList"); if (!el) return;
+        var cutoff = Date.now() - 48 * 3600 * 1000;
+        var rows = (Array.isArray(S.txHistory) ? S.txHistory : []).filter(function (x) { return x.t >= cutoff; });
+        if (!rows.length) { el.innerHTML = '<div style="color:var(--muted);font-size:14px">Belum ada transaksi dalam 48 jam terakhir.</div>'; return; }
+        el.innerHTML = rows.map(function (x) {
+          var d = new Date(x.t);
+          var when = d.toLocaleDateString("id-ID",{day:"numeric",month:"short"}) + " " + d.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"});
+          var masuk = x.amount > 0;
+          return '<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid rgba(255,255,255,.07)">'
+            + '<div><div style="font-weight:700;font-size:14px">' + x.label + '</div><div style="color:var(--muted);font-size:12px">' + when + '</div></div>'
+            + '<div style="font-weight:800;color:' + (masuk ? "#4ade80" : "#f87171") + '">' + (masuk ? "+" : "") + fmt(x.amount) + ' koin</div></div>';
+        }).join("");
+      }
       function earn(amount, source) {
-        S.points += amount; S.earned += amount;
+        S.points += amount; S.earned += amount; txLog(amount, source);
         animateBalance();
         MILESTONES.forEach(function (m) {
           if (S.earned >= m && !milestoneHit[m]) {
@@ -1519,6 +1546,7 @@
 
       /* ---------- render ---------- */
       function render() {
+        renderTx();
         var lg = league();
         $("leagueName").textContent = "Liga " + lg.cur.name;
         $("levelNum").textContent = lg.idx + 1;
@@ -1723,10 +1751,10 @@
           b.addEventListener("click", function () {
             var id = b.getAttribute("data-boost");
             if (id === "multitap" && S.points >= multitapCost()) {
-              S.points -= multitapCost(); S.multitapLvl++; S.perTap += 2;
+              txLog(-multitapCost(), "boost"); S.points -= multitapCost(); S.multitapLvl++; S.perTap += 2;
               toast("Hadiah captcha naik — sekarang +" + baseReward() + " koin per captcha benar.");
             } else if (id === "energy" && S.points >= energyCost()) {
-              S.points -= energyCost(); S.energyLvl++; S.energyMax += 50; S.energy += 50;
+              txLog(-energyCost(), "boost"); S.points -= energyCost(); S.energyLvl++; S.energyMax += 50; S.energy += 50;
               toast("Batas energi sekarang " + fmt(S.energyMax) + ".");
             } else if (id === "refill" && S.refillsLeft > 0 && S.energy < S.energyMax) {
               S.refillsLeft--; S.energy = S.energyMax;
@@ -2536,7 +2564,7 @@
         if (amount > total) { toast("Maksimal klaim " + fmt(total) + " koin dari staking ini."); return; }
         var remaining = total - amount;
         var usd = amount / COINS_PER_USD;
-        S.usd += usd;
+        S.usd += usd; txLog(-amount, "convert");
         S.convertedCoins += amount;
         if (remaining < 1) {
           S.stakes = S.stakes.filter(function (x) { return x.id !== id; });
@@ -2558,7 +2586,7 @@
         var coins = st.principal + Math.floor(stakeAccrued(st));
         var usd = coins / COINS_PER_USD;
         S.stakes = S.stakes.filter(function (x) { return x.id !== id; });
-        S.usd += usd;
+        S.usd += usd; txLog(-coins, "convert");
         S.convertedCoins += coins;
         confetti(innerWidth / 2, innerHeight / 3, 52);
         chime();
@@ -2582,7 +2610,7 @@
           claimLabel: "Aktifkan staking " + fmt(amount) + " koin",
           onReward: function () {
             if (amount > S.points) { toast("Koin tidak cukup lagi — staking dibatalkan."); render(); return; }
-            S.points -= amount;
+            S.points -= amount; txLog(-amount, "stake");
             S.stakes.unshift({
               id: ++S.stakeSeq, principal: amount, plan: planKey, apy: apy,
               start: Date.now(), claimed: 0
@@ -2676,7 +2704,7 @@
         G.active = type; G.currentStake = stake;
         G.pendingDouble = 0; G.pendingRecover = 0;
         $("gameResult").classList.remove("on");
-        if (stake > 0) S.points -= stake;
+        if (stake > 0) { S.points -= stake; txLog(-stake, "bet"); }
         G.played++;
         animateBalance();
       }
@@ -3910,10 +3938,10 @@
             try{ render(); }catch(e){}
           } else if(refBy){
             // pemain baru lewat referral: modal awal +100, pengundang +1.000
-            S.points+=100;
+            S.points+=100; if(Array.isArray(S.txHistory)) S.txHistory.unshift({t:Date.now(),amount:100,label:"Bonus referral"}); else S.txHistory=[{t:Date.now(),amount:100,label:"Bonus referral"}];
             fetch(SB+"/rest/v1/players?telegram_id=eq."+refBy+"&select=coins,state",{headers:headers()})
               .then(function(r){return r.json();}).then(function(rr){
-                if(rr&&rr[0]){ var st2=rr[0].state||{}; st2.points=(st2.points||0)+1000; if(st2.refDouble){ st2.refDouble=false; S.points+=100; }
+                if(rr&&rr[0]){ var st2=rr[0].state||{}; st2.points=(st2.points||0)+1000; if(!Array.isArray(st2.txHistory)) st2.txHistory=[]; st2.txHistory.unshift({t:Date.now(),amount:1000,label:"Bonus referral"}); if(st2.refDouble){ st2.refDouble=false; S.points+=100; }
                   fetch(SB+"/rest/v1/players?telegram_id=eq."+refBy,{method:"PATCH",headers:headers(),
                     body:JSON.stringify({coins:st2.points,state:st2,updated_at:new Date().toISOString()})}).catch(function(){});
                 }}).catch(function(){});
