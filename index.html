@@ -76,7 +76,21 @@
   .rhc-vault *,.rhc-spark,.rhc-ring,.rhc-ring *{animation:none!important;transition:none!important}
   .rhc-spark{display:none}
 }
-    </style>
+    
+      /* Arena Koin game feel */
+      .captcha-card{background:linear-gradient(160deg,#1b2a4a,#141d33 55%,#1d1533);border:1.5px solid rgba(245,185,33,.35);box-shadow:0 10px 34px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08)}
+      .captcha-card .cap-prompt .q{font-size:21px;font-weight:900;letter-spacing:.2px}
+      .cap-tile{border-radius:18px;background:linear-gradient(165deg,#26365c,#1a2745);border:1.5px solid rgba(255,255,255,.14);box-shadow:0 5px 0 rgba(0,0,0,.35);animation:tilePop .35s cubic-bezier(.2,1.6,.4,1) both}
+      .cap-tile:nth-child(2){animation-delay:.04s}.cap-tile:nth-child(3){animation-delay:.08s}.cap-tile:nth-child(4){animation-delay:.12s}
+      .cap-tile:nth-child(5){animation-delay:.16s}.cap-tile:nth-child(6){animation-delay:.2s}.cap-tile:nth-child(7){animation-delay:.24s}
+      .cap-tile:nth-child(8){animation-delay:.28s}.cap-tile:nth-child(9){animation-delay:.32s}
+      @keyframes tilePop{from{transform:scale(.4) translateY(14px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+      .cap-tile:active{transform:scale(.92);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+      .cap-tile.picked{border-color:#f5b921;background:linear-gradient(165deg,#4a3a12,#2e2408);transform:scale(1.05)}
+      .captcha-card.solved{border-color:#3ecf7c;box-shadow:0 0 0 3px rgba(62,207,124,.35),0 10px 34px rgba(0,0,0,.45)}
+      .cap-verify{background:linear-gradient(180deg,#ffd34d,#f5b921);color:#3a2a00;font-weight:900;font-size:17px;box-shadow:0 5px 0 #b9820a}
+      .cap-verify:active{transform:translateY(3px);box-shadow:0 2px 0 #b9820a}
+</style>
     <style>
       :root{
         color-scheme: dark;
@@ -634,8 +648,8 @@
             <div class="cap-head">
               <span class="cap-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
               <span class="who">
-                <span class="t">Saya manusia</span>
-                <span class="d" style="display:block">Captcha berhadiah · level <b id="captchaLevel">Perunggu</b></span>
+                <span class="t">Arena Koin</span>
+                <span class="d" style="display:block">Misi captcha · level <b id="captchaLevel">Perunggu</b></span>
               </span>
               <span class="cap-reward"><span class="coin-mini" aria-hidden="true"></span><span id="captchaReward">+10 koin</span></span>
             </div>
@@ -1896,7 +1910,7 @@
           card.classList.add("solved");
           var note = comboMult() > multBefore
             ? " Combo naik ke ×" + comboMult() + " untuk soal berikutnya." : "";
-          setFeedback("Benar, manusia terverifikasi. +" + fmt(gain) + " koin." + note, "ok");
+          setFeedback("Benar! +" + fmt(gain) + " koin." + note, "ok");
           var f = document.createElement("span");
           f.className = "float" + (gain >= 50 ? " big" : "");
           f.textContent = "+" + fmt(gain);
@@ -1907,7 +1921,7 @@
           if (window.RHCAnim) RHCAnim.captchaCorrect();
           blip(620 + Math.min(S.combo, 20) * 28, 0.14, "triangle", 0.07);
           blip(930 + Math.min(S.combo, 20) * 34, 0.12, "sine", 0.05);
-          if (CH.golden) { confetti(r.left + r.width / 2, r.top + 70, 52); chime(); }
+          confetti(r.left + r.width / 2, r.top + 70, CH.golden ? 52 : 22); if (CH.golden) chime();
           if (navigator.vibrate) navigator.vibrate(14);
           earn(gain, "captcha");
         } else {
