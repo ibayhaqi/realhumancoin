@@ -2513,6 +2513,7 @@
             + '<div class="bar" style="margin-top:12px"><i style="width:' + pct + '%;background:linear-gradient(90deg,var(--green),#3ecf7c)"></i></div>'
             + '<div class="stake-meta"><span>Hasil berjalan <b>+' + fmt(acc) + ' koin</b></span>'
             + '<span>Nilai konversi <b>' + fmtUSD(convCoins / COINS_PER_USD) + '</b></span></div>'
+            + '<div class="stake-meta"><span>Modal ' + fmt(st.principal) + ' + hasil ' + fmt(Math.floor(acc)) + '</span><span>Total sekarang <b>' + fmt(convCoins) + ' koin</b></span></div>'
             + '<div class="amount-row" style="margin-top:12px">'
             + '<input data-claim-amount="' + st.id + '" type="text" inputmode="numeric" autocomplete="off" placeholder="Jumlah koin diklaim" aria-label="Jumlah koin diklaim" style="flex:1;min-width:0">'
             + '<button class="btn ghost" data-partial-stake="' + st.id + '"' + (mature ? "" : " disabled") + '>Klaim sebagian</button></div>'
