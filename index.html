@@ -689,7 +689,7 @@
           </button>
         </div>
 
-        <p class="hint" id="tapHint">Selesaikan captcha untuk mencetak koin. Karena butuh usaha, koinnya lebih mahal: 1.000 koin = $1. Jawab benar beruntun untuk combo, dan peti emas yang muncul jangan dilewatkan.</p>
+        <p class="hint" id="tapHint">Selesaikan captcha untuk mendapatkan koin. Kurs 1.000 koin = $1. Jawab benar beruntun untuk combo, dan peti emas yang muncul jangan dilewatkan.</p>
 
         <button class="game-banner" id="gameBanner">
           <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4.7 4.7 0 0 0-4.6 5.6l.9 4.9A3 3 0 0 0 8 17.3L9.6 15h4.8l1.6 2.3a3 3 0 0 0 5-1.8l.9-4.9A4.7 4.7 0 0 0 17.3 5z"/></svg></span>
@@ -987,7 +987,7 @@
         <div class="card wallet-card">
           <div class="k">Saldo dollar</div>
           <div class="usd" id="usdBalance">$0,00</div>
-          <div class="rate">Kurs konversi: 1.000 koin = $1,00 — lebih mahal karena tiap koin didapat dari menyelesaikan captcha, bukan tap asal.</div>
+          <div class="rate">Kurs konversi: 1.000 koin = $1,00.</div>
           <div class="conv" id="usdConverted">Belum ada koin yang dikonversi ke dollar.</div>
           <div class="conv">Minimal penarikan pemain: 50 USDT (50.000 koin).</div>
         </div>
@@ -1547,7 +1547,7 @@
         $("captchaCard").classList.toggle("empty", S.energy < CAPTCHA_COST);
         $("tapHint").textContent = S.energy < CAPTCHA_COST
           ? "Energi kurang untuk captcha berikutnya — isi lewat iklan di bawah, refill di Boost, atau tunggu terisi (+1/detik)."
-          : "Selesaikan captcha untuk mencetak koin. Karena butuh usaha, koinnya lebih mahal: 1.000 koin = $1. Jawab benar beruntun untuk combo, dan peti emas yang muncul jangan dilewatkan.";
+          : "Selesaikan captcha untuk mendapatkan koin. Kurs 1.000 koin = $1. Jawab benar beruntun untuk combo, dan peti emas yang muncul jangan dilewatkan.";
         updateCaptchaMeta();
         $("dailyBanner").style.display = S.dailyDoubleUsed ? "none" : "";
         if (S.dailyClaimed && !S.dailyDoubleUsed) {
@@ -3335,7 +3335,7 @@
         ["1 captcha = 10 energi · +1/detik", "1 captcha = 10 energy · +1/sec", "1 captcha = 10 de energía · +1/seg", "1 captcha = 10 de energia · +1/seg", "1 капча = 10 энергии · +1/сек", "1 captcha = 10 enerji · +1/sn"],
         ["Iklan", "Ad", "Anuncio", "Anúncio", "Реклама", "Reklam"],
         ["Energi penuh", "Full energy", "Energía llena", "Energia cheia", "Полная энергия", "Enerji dolu"],
-        ["Selesaikan captcha untuk mencetak koin. Karena butuh usaha, koinnya lebih mahal: 1.000 koin = $1. Jawab benar beruntun untuk combo, dan peti emas yang muncul jangan dilewatkan.", "Solve captchas to mint coins. Because it takes effort, the coins are worth more: 1.000 coins = $1. Answer correctly in a row for combo, and do not miss the golden chest when it appears.", "Resuelve captchas para crear monedas. Como requiere esfuerzo, las monedas valen más: 1.000 monedas = $1. Responde bien seguido para el combo y no pierdas el cofre dorado cuando aparezca.", "Resolva captchas para criar moedas. Como exige esforço, as moedas valem mais: 1.000 moedas = $1. Responda certo em sequência para o combo e não perca o baú dourado quando aparecer.", "Решайте капчи, чтобы получать монеты. Так как это требует усилий, монеты дороже: 1.000 монет = $1. Отвечайте верно подряд для combo и не пропустите золотой сундук.", "Coin kazanmak için captcha çöz. Emek gerektiği için coin daha değerli: 1.000 coin = $1. Combo için üst üste doğru cevap ver ve altın sandığı kaçırma."],
+        ["Selesaikan captcha untuk mendapatkan koin. Kurs 1.000 koin = $1. Jawab benar beruntun untuk combo, dan peti emas yang muncul jangan dilewatkan.", "Solve captchas to mint coins. 1.000 coins = $1. Answer correctly in a row for combo, and do not miss the golden chest when it appears.", "Resuelve captchas para crear monedas. Como requiere esfuerzo, las monedas valen más: 1.000 monedas = $1. Responde bien seguido para el combo y no pierdas el cofre dorado cuando aparezca.", "Resolva captchas para criar moedas. Como exige esforço, as moedas valem mais: 1.000 moedas = $1. Responda certo em sequência para o combo e não perca o baú dourado quando aparecer.", "Решайте капчи, чтобы получать монеты. Так как это требует усилий, монеты дороже: 1.000 монет = $1. Отвечайте верно подряд для combo и не пропустите золотой сундук.", "Coin kazanmak için captcha çöz. Emek gerektiği için coin 000 coin = $1. Combo için üst üste doğru cevap ver ve altın sandığı kaçırma."],
         ["Energi kurang untuk captcha berikutnya — isi lewat iklan di bawah, refill di Boost, atau tunggu terisi (+1/detik).", "Not enough energy for the next captcha — refill with an ad below, in Boost, or wait (+1/sec).", "Energía insuficiente para el siguiente captcha: recarga con un anuncio abajo, en Boost, o espera (+1/seg).", "Energia insuficiente para o próximo captcha: recarregue com um anúncio abaixo, no Boost, ou espere (+1/seg).", "Не хватает энергии для следующей капчи — пополните через рекламу ниже, в Boost, или подождите (+1/сек).", "Sonraki captcha için enerji yetersiz — aşağıdaki reklamla, Boost ile doldur veya bekle (+1/sn)."],
         ["Koinmu bisa dimainkan", "Your coins can be played", "Tus monedas se pueden jugar", "Suas moedas podem ser jogadas", "Монетами можно играть", "Coinlerinle oynayabilirsin"],
         ["Menara Koin, Bull Run, Tepat Jam 12, Bongkar Brankas — taruhan dari saldo, menang sampai ×248.", "Menara Koin, Bull Run, Tepat Jam 12, Bongkar Brankas — bet from your balance, win up to ×248.", "Menara Koin, Bull Run, Tepat Jam 12, Bongkar Brankas — apuesta desde tu saldo, gana hasta ×248.", "Menara Koin, Bull Run, Tepat Jam 12, Bongkar Brankas — aposte do seu saldo, ganhe até ×248.", "Menara Koin, Bull Run, Tepat Jam 12, Bongkar Brankas — ставка с баланса, выигрыш до ×248.", "Menara Koin, Bull Run, Tepat Jam 12, Bongkar Brankas — bakiyenden bahis yap, ×248 kadar kazan."],
@@ -3434,7 +3434,7 @@
         ["Kunci koinmu, dapat hasil selama staking, lalu konversi jadi dollar. Makin lama dikunci, APY makin besar.", "Lock your coins, earn while staking, then convert to dollars. Longer lock, bigger APY.", "Bloquea tus monedas, gana durante el staking y convierte a dólares. Cuanto más tiempo, mayor APY.", "Trave suas moedas, ganhe durante o staking e converta para dólares. Quanto maior o prazo, maior o APY.", "Блокируйте монеты, получайте доход в staking и конвертируйте в доллары. Чем дольше срок, тем больше APY.", "Coinlerini kilitle, staking süresince kazan, sonra dolara çevir. Süre uzadıkça APY büyür."],
         ["Saldo dollar", "Dollar balance", "Saldo en dólares", "Saldo em dólares", "Баланс в долларах", "Dolar bakiyesi"],
         ["Minimal penarikan pemain: 50 USDT (50.000 koin).", "Minimum player withdrawal: 50 USDT (50,000 coins).", "Retiro mínimo del jugador: 50 USDT (50.000 monedas).", "Saque mínimo do jogador: 50 USDT (50.000 moedas).", "Минимальный вывод для игрока: 50 USDT (50 000 монет).", "Oyuncu minimum çekimi: 50 USDT (50.000 coin)."],
-        ["Kurs konversi: 1.000 koin = $1,00 — lebih mahal karena tiap koin didapat dari menyelesaikan captcha, bukan tap asal.", "Conversion rate: 1.000 coins = $1,00 — worth more because each coin comes from solving a captcha, not random tapping.", "Tipo de cambio: 1.000 monedas = $1,00 — vale más porque cada moneda viene de resolver un captcha, no de tocar sin más.", "Taxa de conversão: 1.000 moedas = $1,00 — vale mais porque cada moeda vem de resolver um captcha, não de tocar à toa.", "Курс конвертации: 1.000 монет = $1,00 — дороже, потому что каждая монета получена за решение капчи, а не за случайные нажатия.", "Dönüşüm kuru: 1.000 coin = $1,00 — her coin rastgele dokunmaktan değil captcha çözmekten geldiği için daha değerli."],
+        ["Kurs konversi: 1.000 koin = $1,00.", "Conversion rate: 1.000 coins = $1,00 — .", "Tipo de cambio: 1.000 monedas = $1,00 — ", "Taxa de conversão: 1.000 moedas = $1,00 — ", "Курс конвертации: 1.000 монет = $1,00 — ", "Dönüşüm kuru: 1.000 coin = $1,00 — her coin rastgele dokunmaktan değil captcha çözmekten geldiği için "],
         ["Belum ada koin yang dikonversi ke dollar.", "No coins converted to dollars yet.", "Aún no hay monedas convertidas a dólares.", "Nenhuma moeda convertida para dólares ainda.", "Монеты в доллары пока не конвертировались.", "Henüz dolara çevrilen coin yok."],
         ["Koin tersedia", "Available coins", "Monedas disponibles", "Moedas disponíveis", "Доступные монеты", "Kullanılabilir coin"],
         ["Sedang staking", "In staking", "En staking", "Em staking", "В staking", "Stakingde"],
