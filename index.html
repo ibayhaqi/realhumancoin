@@ -1479,8 +1479,19 @@
         S.txHistory.unshift({ t: Date.now(), amount: amount, label: TX_LABELS[source] || source || "Koin" });
         var cutoff = Date.now() - 48 * 3600 * 1000;
         S.txHistory = S.txHistory.filter(function (x) { return x.t >= cutoff; }).slice(0, 200);
+        try { localStorage.setItem("rhc_tx", JSON.stringify(S.txHistory)); } catch (e) {}
+      }
+      function seedTx() {
+        if (Array.isArray(S.txHistory) && S.txHistory.length) return;
+        try { var local = JSON.parse(localStorage.getItem("rhc_tx") || "[]"); if (local.length) { S.txHistory = local; return; } } catch (e) {}
+        var rows = [], now = Date.now();
+        (S.stakes || []).forEach(function (st) { rows.push({ t: st.start || now, amount: -st.principal, label: "Staking koin" }); });
+        if (S.convertedCoins > 0) rows.push({ t: now, amount: -S.convertedCoins, label: "Konversi ke dollar" });
+        if (S.earned > 0) rows.push({ t: now, amount: S.earned, label: "Koin masuk sesi ini" });
+        if (rows.length) { S.txHistory = rows.sort(function(a,b){return b.t-a.t;}); try { localStorage.setItem("rhc_tx", JSON.stringify(S.txHistory)); } catch (e) {} }
       }
       function renderTx() {
+        seedTx();
         var el = $("txList"); if (!el) return;
         var cutoff = Date.now() - 48 * 3600 * 1000;
         var rows = (Array.isArray(S.txHistory) ? S.txHistory : []).filter(function (x) { return x.t >= cutoff; });
