@@ -85,6 +85,7 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
 .sheet input{width:100%;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;font-size:16px;margin:10px 0;text-align:center}
 .callbtns{display:flex;gap:14px;justify-content:center;margin-top:16px}
 .callbtns button{width:62px;height:62px;border-radius:50%;border:0;font-size:26px;cursor:pointer;color:#fff}
+#notice{display:none;background:#fff3d6;border:2px solid #ffd166;color:#7a5200;border-radius:16px;padding:13px 15px;font-size:14.5px;line-height:1.45;margin-bottom:14px}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(80px);background:var(--ink);color:#fff;padding:11px 18px;border-radius:999px;font-size:14px;transition:.3s;z-index:99;max-width:90vw;text-align:center}
 #toast.show{transform:translateX(-50%)}
 </style>
@@ -102,6 +103,7 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
         <button class="tab active" id="tabPribadi">💌 Chat Pribadi</button>
         <button class="tab" id="tabGrup">👥 Chat Grup</button>
       </div>
+      <div id="notice"></div>
       <div id="panePribadi">
       <div class="card">
         <h2>🎟️ Undangan chat pribadiku</h2>
@@ -212,6 +214,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 "use strict";
 var $=function(id){return document.getElementById(id)};
 function toast(t){var e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(function(){e.classList.remove("show")},2600)}
+function showNotice(t){var e=$("notice");e.textContent=t;e.style.display="block"}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function rand(n){var a="abcdefghjkmnpqrstuvwxyz23456789",s="";for(var i=0;i<n;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
 
@@ -222,7 +225,7 @@ var myName=localStorage.getItem("chatku_name")||"";
 var params=new URLSearchParams(location.search);
 var inviteId=params.get("invite"), inviteFrom=params.get("from")||"";
 var inviteGroup=params.get("grup"), inviteGroupName=params.get("gname")||"";
-if(inviteId===myId)inviteId=null;
+var ownInvite=(inviteId===myId);if(ownInvite)inviteId=null;
 
 function extraParams(){return (params.get("broker")?"&broker="+encodeURIComponent(params.get("broker")):"")+(params.get("mqtt")?"&mqtt="+encodeURIComponent(params.get("mqtt")):"")}
 function inviteUrl(){return location.origin+location.pathname+"?invite="+encodeURIComponent(myId)+(myName?"&from="+encodeURIComponent(myName):"")+extraParams()}
@@ -247,14 +250,13 @@ function initPeer(){
   if(params.get("broker")){var bp=params.get("broker").split(":");opts=Object.assign({host:bp[0],port:+bp[1]||9000,path:"/",secure:false,debug:0},ice)}
   peer=new Peer(myId,opts);
   peer.on("open",function(){peerReady=true;setNet(true,"online");renderInvite();reconnectKnown();
-    if(inviteId){addContact(inviteId,inviteFrom||"Teman");openChat(inviteId);connectTo(inviteId);}
-    else if(inviteGroup){joinGroup(inviteGroup,inviteGroupName||"Grup");switchTab("grup");openGroup(inviteGroup);}
+    if(inviteId)connectTo(inviteId);
   });
   peer.on("connection",function(c){wireConn(c)});
   peer.on("call",function(call){onIncomingCall(call)});
   peer.on("disconnected",function(){setNet(false,"terputus, menyambung lagi…");setTimeout(function(){try{peer.reconnect()}catch(e){}},2000)});
   peer.on("error",function(e){
-    if(e.type==="unavailable-id"){toast("ID sedang dipakai di tab lain. Tutup tab lain lalu muat ulang.");setNet(false,"tab lain aktif")}
+    if(e.type==="unavailable-id"){setNet(false,"menyambung ulang…");setTimeout(function(){try{peer.destroy()}catch(x){}initPeer()},2500)}
     else if(e.type==="peer-unavailable"){/* lawan offline */}
     else setNet(false,"gangguan jaringan");
   });
@@ -291,7 +293,7 @@ var chunkBuf={};
 function onData(from,d){
   if(!d||typeof d!=="object")return;
   lastSeen[from]=Date.now();
-  if(d.t==="hello"){addContact(from,d.name);updateChatStatus();renderContacts();return}
+  if(d.t==="hello"){addContact(from,d.name);mqttSend(from,{t:"pong",name:myName});updateChatStatus();renderContacts();return}
   if(d.t==="ping"){mqttSend(from,{t:"pong",name:myName});addContact(from,d.name);return}
   if(d.t==="pong"){addContact(from,d.name);updateChatStatus();renderContacts();return}
   if(d.t==="chunk"){
@@ -725,9 +727,17 @@ function mqttSendPayload(to,payload){
 
 /* ---------- mulai ---------- */
 function start(){
+  var alreadyGroup=!!(inviteGroup&&groups[inviteGroup]);
   if(inviteGroup)joinGroup(inviteGroup,inviteGroupName||"Grup");
   renderInvite();renderContacts();renderGroups();initPeer();initMqtt();
-  if(inviteGroup)switchTab("grup");
+  if(ownInvite){
+    switchTab("pribadi");
+    showNotice("Ini link undanganmu sendiri — kirim ke temanmu. Teman yang membukanya akan langsung masuk chat pribadi denganmu. Di bawah ini daftar chat pribadimu.");
+    var c=$("contacts");if(c&&c.scrollIntoView)setTimeout(function(){c.scrollIntoView({behavior:"smooth",block:"start"})},350);
+  }
+  else if(inviteId){addContact(inviteId,inviteFrom||"Teman");openChat(inviteId);connectTo(inviteId);}
+  else if(inviteGroup){switchTab("grup");openGroup(inviteGroup);if(alreadyGroup)toast("Kamu sudah anggota grup ini — langsung masuk grupnya 👥");}
+  
   setInterval(function(){Object.keys(contacts).forEach(mqttPing);Object.keys(groups).forEach(groupPing);updateGroupStatus()},12000);
 }
 if(myName){start()}
