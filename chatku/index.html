@@ -46,7 +46,8 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
 .btn.ghost{background:#eef6f4;color:var(--ink)}
 .btn.small{padding:8px 14px;font-size:13px}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-#inviteLink{word-break:break-all;font-size:12.5px;background:#f4faf8;border:1px dashed #bfe6da;border-radius:12px;padding:10px;color:#166e5a}
+#inviteLink{word-break:break-all;font-size:16px;font-weight:700;text-align:center;background:#f4faf8;border:1px dashed #bfe6da;border-radius:12px;padding:12px;color:#166e5a}
+.longlink{word-break:break-all;font-size:10.5px;color:#9db8b1;margin-top:6px;text-align:center}
 .contact{display:flex;align-items:center;gap:12px;padding:12px 6px;border-bottom:1px solid var(--line);cursor:pointer}
 .contact:last-child{border-bottom:0}
 .avatar{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#ffd9a0,#ffb3a0);display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}
@@ -109,7 +110,7 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
         <h2>🎟️ Undangan chat pribadiku</h2>
         <p>Kirim link atau barcode ini ke temanmu. Begitu dibuka, dia langsung masuk dan hanya bisa ngobrol pribadi denganmu.</p>
         <div id="qrBox"></div>
-        <div id="inviteLink">menyiapkan link…</div>
+        <div id="inviteLink">menyiapkan link pendek…</div><div class="longlink" id="inviteLong"></div>
         <div class="btnrow">
           <button class="btn" id="copyBtn">📋 Salin link</button>
           <button class="btn coral" id="shareBtn">📤 Bagikan</button>
@@ -183,7 +184,7 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
     <h2 id="groupInviteTitle">Undangan grup</h2>
     <p>Kirim link atau barcode ini ke siapa saja. Begitu dibuka, dia langsung masuk grup ini.</p>
     <div class="qrbox" id="groupQrBox"></div>
-    <div class="linkbox" id="groupInviteLink">menyiapkan link…</div>
+    <div class="linkbox" id="groupInviteLink" style="font-size:16px;font-weight:700;text-align:center">menyiapkan link pendek…</div><div class="longlink" id="groupInviteLong"></div>
     <div class="btnrow" style="justify-content:center">
       <button class="btn" id="copyGroupBtn">📋 Salin link</button>
       <button class="btn coral" id="shareGroupBtn">📤 Bagikan</button>
@@ -328,21 +329,55 @@ function pushMsg(peerId,m,store){
   if(activePeer===peerId||(activeGroup&&peerId==="grup:"+activeGroup))appendMsgEl(m);
 }
 
+
+/* ---------- link pendek undangan ---------- */
+var shortCache=load("chatku_shortlinks",{});
+var shortPending={};
+function shortenUrl(longUrl,cb){
+  if(shortCache[longUrl]){cb(shortCache[longUrl]);return}
+  if(shortPending[longUrl]){shortPending[longUrl].push(cb);return}
+  shortPending[longUrl]=[cb];
+  var done=false;
+  function finish(short){
+    if(done)return;done=true;
+    var cbs=shortPending[longUrl]||[];delete shortPending[longUrl];
+    if(short){shortCache[longUrl]=short;save("chatku_shortlinks",shortCache)}
+    cbs.forEach(function(f){try{f(short)}catch(e){}});
+  }
+  function trySvc(urls,i){
+    if(i>=urls.length){finish(null);return}
+    var ctrl=("AbortController" in window)?new AbortController():null;
+    var to=setTimeout(function(){if(ctrl)ctrl.abort()},8000);
+    fetch(urls[i],ctrl?{signal:ctrl.signal}:undefined).then(function(r){return r.text()}).then(function(t){
+      clearTimeout(to);t=(t||"").trim();
+      if(/^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9_-]+$/.test(t)&&t.length<longUrl.length)finish(t);
+      else trySvc(urls,i+1);
+    }).catch(function(){clearTimeout(to);trySvc(urls,i+1)});
+  }
+  trySvc([
+    "https://da.gd/s?url="+encodeURIComponent(longUrl),
+    "https://clck.ru/--?url="+encodeURIComponent(longUrl)
+  ],0);
+}
+function shortOrLong(longUrl){return shortCache[longUrl]||longUrl}
+
 /* ---------- UI: undangan ---------- */
+function drawQr(box,url){box.innerHTML="";new QRCode(box,{text:url,width:220,height:220,correctLevel:QRCode.CorrectLevel.M})}
 function renderInvite(){
-  var url=inviteUrl();
-  $("inviteLink").textContent=url;
-  $("qrBox").innerHTML="";
-  new QRCode($("qrBox"),{text:url,width:220,height:220,correctLevel:QRCode.CorrectLevel.M});
+  var url=inviteUrl(),short=shortOrLong(url);
+  $("inviteLink").textContent=short;
+  $("inviteLong").textContent=(short!==url)?("link asli: "+url):"";
+  drawQr($("qrBox"),short);
   $("myName").textContent=myName||"Tanpa nama";
+  if(short===url)shortenUrl(url,function(s2){if(s2&&inviteUrl()===url)renderInvite()});
 }
 $("copyBtn").onclick=function(){
-  var url=inviteUrl();
+  var url=shortOrLong(inviteUrl());
   if(navigator.clipboard)navigator.clipboard.writeText(url).then(function(){toast("Link undangan disalin 📋")});
   else toast(url);
 };
 $("shareBtn").onclick=function(){
-  var url=inviteUrl(),txt="Hai! Ngobrol pribadi denganku di ChatKu ya 🐱💬 Buka link ini:";
+  var url=shortOrLong(inviteUrl()),txt="Hai! Ngobrol pribadi denganku di ChatKu ya 🐱💬 Buka link ini:";
   if(navigator.share)navigator.share({title:"ChatKu",text:txt,url:url}).catch(function(){});
   else if(navigator.clipboard)navigator.clipboard.writeText(txt+" "+url).then(function(){toast("Teks undangan disalin, tempel di mana saja 📤")});
 };
@@ -573,22 +608,23 @@ function onGroupData(from,d){
 var inviteGroupShown=null;
 function showGroupInvite(gid){
   inviteGroupShown=gid;
-  var url=groupInviteUrl(gid);
+  var url=groupInviteUrl(gid),short=shortOrLong(url);
   $("groupInviteTitle").textContent="Undangan grup "+(groups[gid]?groups[gid].name:"");
-  $("groupInviteLink").textContent=url;
-  $("groupQrBox").innerHTML="";
-  new QRCode($("groupQrBox"),{text:url,width:220,height:220,correctLevel:QRCode.CorrectLevel.M});
+  $("groupInviteLink").textContent=short;
+  $("groupInviteLong").textContent=(short!==url)?("link asli: "+url):"";
+  drawQr($("groupQrBox"),short);
   $("groupInviteModal").style.display="flex";
+  if(short===url)shortenUrl(url,function(s2){if(s2&&inviteGroupShown===gid&&$("groupInviteModal").style.display==="flex")showGroupInvite(gid)});
 }
 $("inviteGrpBtn").onclick=function(){if(activeGroup)showGroupInvite(activeGroup)};
 $("closeGroupInviteBtn").onclick=function(){$("groupInviteModal").style.display="none"};
 $("copyGroupBtn").onclick=function(){
-  var url=groupInviteUrl(inviteGroupShown);
+  var url=shortOrLong(groupInviteUrl(inviteGroupShown));
   if(navigator.clipboard)navigator.clipboard.writeText(url).then(function(){toast("Link undangan grup disalin 📋")});
   else toast(url);
 };
 $("shareGroupBtn").onclick=function(){
-  var url=groupInviteUrl(inviteGroupShown),txt="Hai! Gabung grup \""+(groups[inviteGroupShown]?groups[inviteGroupShown].name:"")+"\" di ChatKu ya 👥💬 Buka link ini:";
+  var url=shortOrLong(groupInviteUrl(inviteGroupShown)),txt="Hai! Gabung grup \""+(groups[inviteGroupShown]?groups[inviteGroupShown].name:"")+"\" di ChatKu ya 👥💬 Buka link ini:";
   if(navigator.share)navigator.share({title:"ChatKu",text:txt,url:url}).catch(function(){});
   else if(navigator.clipboard)navigator.clipboard.writeText(txt+" "+url).then(function(){toast("Teks undangan grup disalin, tempel di mana saja 📤")});
 };
