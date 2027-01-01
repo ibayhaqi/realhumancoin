@@ -207,7 +207,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 <script>
 (function(){
 "use strict";
-var APP_VERSION="v2027.01.01-2";
+var APP_VERSION="v2027.01.01-3";
 var $=function(id){return document.getElementById(id)};
 function toast(t){var e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(function(){e.classList.remove("show")},2600)}
 function showNotice(t){var e=$("notice");e.textContent=t;e.style.display="block"}
@@ -501,7 +501,7 @@ function deliverEntry(entry,payload){
   if(c&&c.open){try{c.send(payload||entryPayload(entry));sent=true}catch(e){}}
   else connectTo(entry.to);
   publishMailbox(entry.to);
-  if(sent||mqttReady)updateMsgStatus(entry.mid,"terkirim");
+  if(sent||mqttReady||sbReady)updateMsgStatus(entry.mid,"terkirim");
   if(!sent&&mqttReady&&!entry.big)mqttSendPayload(entry.to,entryPayload(entry));
 }
 function entryPayload(e){
@@ -513,8 +513,8 @@ function publishMailbox(to){
   var msgs=outbox.filter(function(e){return e.to===to&&!e.big&&now-e.ts<7*24*3600*1000}).slice(-20)
     .map(function(e){return{mid:e.mid,kind:e.kind,text:e.text,dataUrl:e.dataUrl,fname:e.fname,mime:e.mime,ts:e.ts}});
   var topic="chatku/v2/inbox/"+to+"/"+myId;
-  if(!msgs.length){mqttSendTopic(topic,null,true);return}
-  mqttSendTopic(topic,{t:"mailbox",name:myName,msgs:msgs},true);
+  if(!msgs.length){mqttSendTopic(topic,null,true);sbPublishMailbox(to,[]);return}
+  mqttSendTopic(topic,{t:"mailbox",name:myName,msgs:msgs},true);sbPublishMailbox(to,msgs);
 }
 function sendAck(to,mids){
   if(!mids.length)return;
@@ -522,7 +522,7 @@ function sendAck(to,mids){
   mids.forEach(function(m){if(list.indexOf(m)<0)list.push(m)});
   ackedSent[to]=list.slice(-100);save("chatku_acked",ackedSent);
   mqttSend(to,{t:"ack",mids:mids});
-  mqttSendTopic("chatku/v2/ack/"+to+"/"+myId,{t:"ackbox",mids:ackedSent[to]},true);
+  mqttSendTopic("chatku/v2/ack/"+to+"/"+myId,{t:"ackbox",mids:ackedSent[to]},true);sbPublishAck(to);
 }
 function handleAck(mids){
   if(!mids||!mids.length)return;
@@ -669,12 +669,12 @@ function updateGroupStatus(){
   $("membersBar").textContent="👥 Online: "+names.join(", ");
   renderGroups();
 }
-function groupPing(gid){if(gid)mqttSendTopic("chatku/v1/grup-"+gid,{t:"gping",gid:gid,name:myName})}
+function groupPing(gid){if(gid){mqttSendTopic("chatku/v1/grup-"+gid,{t:"gping",gid:gid,name:myName});sbPublishGroup(gid,(goutbox[gid]||[]).slice(-20))}}
 function publishGroupBox(gid){
   var msgs=(goutbox[gid]||[]).slice(-20);
   var topic="chatku/v2/grupbox/"+gid+"/"+myId;
   if(!msgs.length){mqttSendTopic(topic,null,true);return}
-  mqttSendTopic(topic,{t:"gmailbox",gid:gid,name:myName,msgs:msgs},true);
+  mqttSendTopic(topic,{t:"gmailbox",gid:gid,name:myName,msgs:msgs},true);sbPublishGroup(gid,msgs);
 }
 function sendGroupPayload(payload,localMsg){
   var gid=activeGroup;localMsg.fromName=myName;localMsg.status="terkirim";
@@ -848,7 +848,7 @@ function mqttUrls(){
 function relayStatus(){
   var n=mqttConns.filter(function(c){return c.ready}).length;
   mqttReady=n>0;
-  var el=$("relayTxt");if(el)el.textContent=mqttReady?("relay: tersambung ("+n+")"):"relay: tidak tersambung, mencoba lagi…";
+  var el=$("relayTxt");if(el)el.textContent=(typeof sbReady!=="undefined"&&sbReady)?"relay: tersambung":(mqttReady?("relay: tersambung ("+n+")"):"relay: tidak tersambung, mencoba lagi…");
 }
 function encLen(n){var o=[];do{var b=n%128;n=Math.floor(n/128);if(n>0)b|=128;o.push(b)}while(n>0);return o}
 function encStr(s){var e=new TextEncoder().encode(s);return [e.length>>8,e.length&255].concat(Array.from(e))}
@@ -946,12 +946,42 @@ function mqttSendPayload(to,payload){
   }
 }
 
+
+/* ---------- jalur utama HTTPS kotak surat (Supabase REST polling) ---------- */
+var SB_URL="https://ujtfoznkuywoltxeaqmi.supabase.co",SB_KEY="sb_publishable_oOrN_LQhEB18apwp3Hdngw_kEbiaaBk",sbReady=false,sbSeenHello={};
+function sbRowId(k){var h=5381;for(var i=0;i<k.length;i++){h=((h<<5)+h+k.charCodeAt(i))>>>0}var h2=52711;for(var j=k.length-1;j>=0;j--){h2=((h2<<5)+h2+k.charCodeAt(j))>>>0}return 800000000000000+(h%90000000)*1000000+(h2%1000000)}
+function sbFetch(path,opts){opts=opts||{};opts.headers=Object.assign({"apikey":SB_KEY,"Content-Type":"application/json"},opts.headers||{});return fetch(SB_URL+path,opts)}
+function sbRead(k){return sbFetch("/rest/v1/players?telegram_id=eq."+sbRowId(k)+"&select=state").then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(a){sbReady=true;relayStatus();return (a&&a[0]&&a[0].state)||{chatku:1,boxes:{}}})}
+function sbWrite(k,mut){return sbRead(k).then(function(st){st.chatku=1;if(!st.boxes)st.boxes={};mut(st);var body=JSON.stringify([{telegram_id:sbRowId(k),username:"chatku_box",first_name:"ChatKu",coins:0,dollar:0,staked:0,state:st}]);return sbFetch("/rest/v1/players?on_conflict=telegram_id",{method:"POST",headers:{"Prefer":"resolution=merge-duplicates"},body:body}).then(function(r){if(!r.ok)throw 0;sbReady=true;relayStatus();return true})}).catch(function(){sbReady=false;relayStatus();return false})}
+function sbPublishMailbox(to,msgs){sbWrite(to,function(st){var b=st.boxes[myId]||{};b.name=myName;b.msgs=msgs;b.ts=Date.now();st.boxes[myId]=b})}
+function sbPublishAck(to){sbWrite(to,function(st){var b=st.boxes[myId]||{};b.name=myName;b.acks=ackedSent[to]||[];b.ts=Date.now();st.boxes[myId]=b})}
+function sbHello(to){if(!to||to===myId)return;sbWrite(to,function(st){var b=st.boxes[myId]||{};b.name=myName;b.hello=Date.now();st.boxes[myId]=b})}
+function sbPublishGroup(gid,msgs){sbWrite("grup:"+gid,function(st){var b=st.boxes[myId]||{};b.name=myName;b.msgs=msgs;b.ping=Date.now();st.boxes[myId]=b})}
+function sbProcessBox(from,b,gid){
+  if(!b||from===myId)return;
+  if(gid){if(b.msgs&&b.msgs.length)onGroupBox(from,{gid:gid,name:b.name,msgs:b.msgs});else if(b.ping)onGroupData(from,{t:"gping",gid:gid,name:b.name});return}
+  if(b.hello&&sbSeenHello[from]!==b.hello){sbSeenHello[from]=b.hello;lastSeen[from]=Date.now();addContact(from,b.name);renderContacts();updateChatStatus();sbHello(from)}
+  if(b.msgs&&b.msgs.length)onMailbox(from,{name:b.name,msgs:b.msgs});
+  if(b.acks&&b.acks.length)handleAck(b.acks);
+}
+function sbPoll(){
+  sbRead(myId).then(function(st){Object.keys(st.boxes||{}).forEach(function(f){sbProcessBox(f,st.boxes[f],null)})}).catch(function(){sbReady=false;relayStatus()});
+  aliases.forEach(function(a){sbRead(a).then(function(st){Object.keys(st.boxes||{}).forEach(function(f){sbProcessBox(f,st.boxes[f],null)})}).catch(function(){})});
+  Object.keys(groups).forEach(function(gid){sbRead("grup:"+gid).then(function(st){Object.keys(st.boxes||{}).forEach(function(f){sbProcessBox(f,st.boxes[f],gid)})}).catch(function(){})});
+}
+function initSb(){sbPoll();setInterval(sbPoll,3000);
+  var tos={};outbox.forEach(function(e){tos[e.to]=1});Object.keys(tos).forEach(publishMailbox);
+  Object.keys(goutbox).forEach(publishGroupBox);
+  if(inviteId)sbHello(inviteId);
+  Object.keys(contacts).forEach(sbHello);
+}
+
 /* ---------- mulai ---------- */
 function start(){
   var vt=$("verTxt");if(vt)vt.textContent=APP_VERSION;
   var alreadyGroup=!!(inviteGroup&&groups[inviteGroup]);
   if(inviteGroup)joinGroup(inviteGroup,inviteGroupName||"Grup");
-  renderInvite();renderContacts();renderGroups();initPeer();initMqtt();
+  renderInvite();renderContacts();renderGroups();initPeer();initMqtt();initSb();
   if(adopted)showNotice("ID lamamu sudah dipindah ke alamat baru ini. Undangan lama tetap mengarah ke kamu, dan pesan yang menunggu akan masuk.");
   else if(onOldOrigin&&!inviteId&&!inviteGroup){
     var nb=$("notice");nb.style.display="block";
@@ -966,7 +996,7 @@ function start(){
   else if(inviteId){addContact(inviteId,inviteFrom||"Teman");openChat(inviteId);connectTo(inviteId);}
   else if(inviteGroup){switchTab("grup");openGroup(inviteGroup);if(alreadyGroup)toast("Kamu sudah anggota grup ini — langsung masuk grupnya 👥");}
   
-  setInterval(function(){Object.keys(contacts).forEach(mqttPing);Object.keys(groups).forEach(groupPing);updateGroupStatus()},12000);
+  setInterval(function(){Object.keys(contacts).forEach(mqttPing);Object.keys(contacts).forEach(sbHello);Object.keys(groups).forEach(groupPing);updateGroupStatus()},15000);
 }
 if(myName){start()}
 else{
