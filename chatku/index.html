@@ -108,7 +108,6 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
       <div id="panePribadi">
       <div class="card">
         <h2>🎟️ Undangan chat pribadiku</h2>
-        <p>Kirim link atau barcode ini ke temanmu. Begitu dibuka, dia langsung masuk dan hanya bisa ngobrol pribadi denganmu.</p>
         <div id="qrBox"></div>
         <div id="inviteLink">menyiapkan link pendek…</div><div class="longlink" id="inviteLong"></div>
         <div class="btnrow">
@@ -119,25 +118,21 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
       </div>
       <div class="card">
         <h2>💌 Teman ngobrolku</h2>
-        <div id="contacts"><div class="empty">Belum ada teman.<br>Bagikan undanganmu di atas, lalu tunggu dia masuk 😊</div></div>
+        <div id="contacts"><div class="empty">Belum ada teman 😊</div></div>
       </div>
       </div>
       <div id="paneGrup" style="display:none">
       <div class="card">
         <h2>👥 Buat grup baru</h2>
-        <p>Buat grup, lalu bagikan link undangan grupnya. Siapa pun yang membuka link itu langsung masuk grup ini dan bisa ngobrol dengan semua anggota yang sedang online.</p>
         <input id="groupNameIn" maxlength="40" placeholder="Nama grup, mis. Keluarga Seru">
         <button class="btn coral" id="createGroupBtn">➕ Buat grup</button>
       </div>
       <div class="card">
         <h2>🎉 Grupku</h2>
-        <div id="groups"><div class="empty">Belum ada grup.<br>Buat grup di atas, atau masuk lewat link undangan grup dari temanmu 😊</div></div>
+        <div id="groups"><div class="empty">Belum ada grup 😊</div></div>
       </div>
       </div>
-      <div class="card">
-        <h2>ℹ️ Cara kerjanya</h2>
-        <p class="note"><b>Chat Pribadi</b> bersifat 1-lawan-1: orang yang masuk lewat undangan pribadimu hanya terhubung denganmu, tidak melihat obrolanmu dengan orang lain. <b>Chat Grup</b>: yang masuk lewat link undangan grup langsung bergabung ke grup itu dan pesannya terlihat semua anggota grup. Tiap chat pribadi dan tiap grup punya link undangan + barcode sendiri. Pesan berjalan langsung antar perangkat (peer-to-peer); bila jaringan menghalangi, pesan diteruskan lewat relay publik dan tidak disimpan di server kami, serta tidak terenkripsi end-to-end — jadi <b>semua pihak harus sama-sama membuka aplikasi</b> agar pesan dan telpon tersambung, tidak ada notifikasi saat aplikasi tertutup, dan anggota grup yang offline tidak menerima pesan yang dikirim saat ia offline. Riwayat tersimpan di perangkat masing-masing.</p>
-      </div>
+      <p class="note" style="text-align:center">Semua pihak harus sama-sama membuka aplikasi agar pesan tersambung.</p>
     </section>
     <section id="chatView">
       <div id="chatHead">
@@ -164,7 +159,7 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
   <div class="sheet">
     <div class="big">🐱💬</div>
     <h2 id="nameTitle">Halo! Siapa namamu?</h2>
-    <p id="nameDesc">Nama ini yang dilihat teman ngobrolmu.</p>
+    <p id="nameDesc"></p>
     <input id="nameIn" maxlength="24" placeholder="Nama kamu">
     <button class="btn" id="nameOk" style="width:100%;justify-content:center">Mulai ngobrol 🎉</button>
   </div>
@@ -182,7 +177,6 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
   <div class="sheet">
     <div class="big">👥🎟️</div>
     <h2 id="groupInviteTitle">Undangan grup</h2>
-    <p>Kirim link atau barcode ini ke siapa saja. Begitu dibuka, dia langsung masuk grup ini.</p>
     <div class="qrbox" id="groupQrBox"></div>
     <div class="linkbox" id="groupInviteLink" style="font-size:16px;font-weight:700;text-align:center">menyiapkan link pendek…</div><div class="longlink" id="groupInviteLong"></div>
     <div class="btnrow" style="justify-content:center">
@@ -333,6 +327,7 @@ function pushMsg(peerId,m,store){
 /* ---------- link pendek undangan ---------- */
 var shortCache=load("chatku_shortlinks",{});
 var shortPending={};
+var shortFailed={};
 function shortenUrl(longUrl,cb){
   if(shortCache[longUrl]){cb(shortCache[longUrl]);return}
   if(shortPending[longUrl]){shortPending[longUrl].push(cb);return}
@@ -341,7 +336,7 @@ function shortenUrl(longUrl,cb){
   function finish(short){
     if(done)return;done=true;
     var cbs=shortPending[longUrl]||[];delete shortPending[longUrl];
-    if(short){shortCache[longUrl]=short;save("chatku_shortlinks",shortCache)}
+    if(short){shortCache[longUrl]=short;save("chatku_shortlinks",shortCache)}else{shortFailed[longUrl]=1}
     cbs.forEach(function(f){try{f(short)}catch(e){}});
   }
   function trySvc(urls,i){
@@ -364,12 +359,22 @@ function shortOrLong(longUrl){return shortCache[longUrl]||longUrl}
 /* ---------- UI: undangan ---------- */
 function drawQr(box,url){box.innerHTML="";new QRCode(box,{text:url,width:220,height:220,correctLevel:QRCode.CorrectLevel.M})}
 function renderInvite(){
-  var url=inviteUrl(),short=shortOrLong(url);
-  $("inviteLink").textContent=short;
-  $("inviteLong").textContent=(short!==url)?("link asli: "+url):"";
-  drawQr($("qrBox"),short);
+  var url=inviteUrl(),short=shortCache[url];
   $("myName").textContent=myName||"Tanpa nama";
-  if(short===url)shortenUrl(url,function(s2){if(s2&&inviteUrl()===url)renderInvite()});
+  if(short){
+    $("inviteLink").textContent=short;
+    $("inviteLong").textContent="";
+    drawQr($("qrBox"),short);
+  }else if(shortFailed[url]){
+    $("inviteLink").textContent=url;
+    $("inviteLong").textContent="Link pendek gagal dibuat, ini link cadangannya.";
+    drawQr($("qrBox"),url);
+  }else{
+    $("inviteLink").textContent="menyiapkan link pendek…";
+    $("inviteLong").textContent="";
+    $("qrBox").innerHTML="";
+    shortenUrl(url,function(){if(inviteUrl()===url)renderInvite()});
+  }
 }
 $("copyBtn").onclick=function(){
   var url=shortOrLong(inviteUrl());
@@ -393,7 +398,7 @@ function faceFor(id){var h=0;for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i
 function renderContacts(){
   var ids=Object.keys(contacts).sort(function(a,b){return contacts[b].last-contacts[a].last});
   var box=$("contacts");
-  if(!ids.length){box.innerHTML='<div class="empty">Belum ada teman.<br>Bagikan undanganmu di atas, lalu tunggu dia masuk 😊</div>';return}
+  if(!ids.length){box.innerHTML='<div class="empty">Belum ada teman 😊</div>';return}
   box.innerHTML="";
   ids.forEach(function(id){
     var on=isOnline(id);
@@ -534,7 +539,7 @@ function groupOnlineCount(gid){
 function renderGroups(){
   var box=$("groups");if(!box)return;
   var ids=Object.keys(groups).sort(function(a,b){return groups[b].last-groups[a].last});
-  if(!ids.length){box.innerHTML='<div class="empty">Belum ada grup.<br>Buat grup di atas, atau masuk lewat link undangan grup dari temanmu 😊</div>';return}
+  if(!ids.length){box.innerHTML='<div class="empty">Belum ada grup 😊</div>';return}
   box.innerHTML="";
   ids.forEach(function(gid){
     var div=document.createElement("div");div.className="contact";
@@ -608,13 +613,23 @@ function onGroupData(from,d){
 var inviteGroupShown=null;
 function showGroupInvite(gid){
   inviteGroupShown=gid;
-  var url=groupInviteUrl(gid),short=shortOrLong(url);
+  var url=groupInviteUrl(gid),short=shortCache[url];
   $("groupInviteTitle").textContent="Undangan grup "+(groups[gid]?groups[gid].name:"");
-  $("groupInviteLink").textContent=short;
-  $("groupInviteLong").textContent=(short!==url)?("link asli: "+url):"";
-  drawQr($("groupQrBox"),short);
+  if(short){
+    $("groupInviteLink").textContent=short;
+    $("groupInviteLong").textContent="";
+    drawQr($("groupQrBox"),short);
+  }else if(shortFailed[url]){
+    $("groupInviteLink").textContent=url;
+    $("groupInviteLong").textContent="Link pendek gagal dibuat, ini link cadangannya.";
+    drawQr($("groupQrBox"),url);
+  }else{
+    $("groupInviteLink").textContent="menyiapkan link pendek…";
+    $("groupInviteLong").textContent="";
+    $("groupQrBox").innerHTML="";
+    shortenUrl(url,function(){if(inviteGroupShown===gid&&$("groupInviteModal").style.display==="flex")showGroupInvite(gid)});
+  }
   $("groupInviteModal").style.display="flex";
-  if(short===url)shortenUrl(url,function(s2){if(s2&&inviteGroupShown===gid&&$("groupInviteModal").style.display==="flex")showGroupInvite(gid)});
 }
 $("inviteGrpBtn").onclick=function(){if(activeGroup)showGroupInvite(activeGroup)};
 $("closeGroupInviteBtn").onclick=function(){$("groupInviteModal").style.display="none"};
