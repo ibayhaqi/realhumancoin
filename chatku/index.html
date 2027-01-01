@@ -218,17 +218,34 @@ var myId=localStorage.getItem("chatku_id");
 if(!myId){myId="chatku-"+rand(14);localStorage.setItem("chatku_id",myId)}
 var myName=localStorage.getItem("chatku_name")||"";
 var params=new URLSearchParams(location.search);
+var CANON="https://ibayhaqi.github.io/chatku/";
+var isTest=!!(params.get("broker")||params.get("mqtt"));
+var onOldOrigin=!isTest&&location.origin+location.pathname==="https://ibayhaqi.github.io/realhumancoin/chatku/";
+var aliases=[];try{aliases=JSON.parse(localStorage.getItem("chatku_aliases"))||[]}catch(e){}
+var adopted=false;
+if(params.get("adopt")&&params.get("adopt")!==myId){
+  if(aliases.indexOf(myId)<0)aliases.push(myId);
+  myId=params.get("adopt");localStorage.setItem("chatku_id",myId);
+  if(params.get("aname")&&!myName){myName=params.get("aname");localStorage.setItem("chatku_name",myName)}
+  localStorage.setItem("chatku_aliases",JSON.stringify(aliases));adopted=true;
+  try{history.replaceState(null,"",location.pathname)}catch(e){}
+}
 var inviteId=params.get("invite"), inviteFrom=params.get("from")||"";
 var inviteGroup=params.get("grup"), inviteGroupName=params.get("gname")||"";
 var ownInvite=(inviteId===myId);if(ownInvite)inviteId=null;
 
 function extraParams(){return (params.get("broker")?"&broker="+encodeURIComponent(params.get("broker")):"")+(params.get("mqtt")?"&mqtt="+encodeURIComponent(params.get("mqtt")):"")}
-function inviteUrl(){return location.origin+location.pathname+"?invite="+encodeURIComponent(myId)+(myName?"&from="+encodeURIComponent(myName):"")+extraParams()}
-function groupInviteUrl(gid){var g=groups[gid];return location.origin+location.pathname+"?grup="+encodeURIComponent(gid)+"&gname="+encodeURIComponent(g?g.name:"Grup")+(myName?"&from="+encodeURIComponent(myName):"")+extraParams()}
+function appBase(){return isTest?location.origin+location.pathname:CANON}
+function inviteUrl(){return appBase()+"?invite="+encodeURIComponent(myId)+(myName?"&from="+encodeURIComponent(myName):"")+extraParams()}
+function groupInviteUrl(gid){var g=groups[gid];return appBase()+"?grup="+encodeURIComponent(gid)+"&gname="+encodeURIComponent(g?g.name:"Grup")+(myName?"&from="+encodeURIComponent(myName):"")+extraParams()}
 
 /* ---------- data lokal ---------- */
 function load(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+var outbox=load("chatku_outbox",[]);       // pesan pribadi belum diterima lawan
+var goutbox=load("chatku_goutbox",{});     // gid -> pesan grup terakhir saya (untuk anggota offline)
+var seenRecv=load("chatku_seen",{});       // mid -> ts (anti dobel)
+var ackedSent=load("chatku_acked",{});     // pengirim -> [mid yang sudah saya terima]
 var contacts=load("chatku_contacts",{});   // id -> {name,last}
 var history=load("chatku_history",{});     // id -> [msg]
 var groups=load("chatku_groups",{});       // gid -> {name,last}
@@ -300,22 +317,38 @@ function onData(from,d){
       var b64=buf.parts.join("");delete chunkBuf[key];
       var bin=atob(b64),bytes=new Uint8Array(bin.length);
       for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
-      onData(from,{t:"media",kind:d.kind,fname:d.fname,mime:d.mime,data:bytes.buffer,name:d.name,ts:d.ts});
+      onData(from,{t:"media",kind:d.kind,fname:d.fname,mime:d.mime,data:bytes.buffer,name:d.name,ts:d.ts,mid:d.mid});
     }
     return;
   }
+  if(d.t==="ack"){handleAck(d.mids||[]);return}
   if(d.t==="msg"||d.t==="media"){
+    if(d.mid){if(seenRecv[d.mid]){sendAck(from,[d.mid]);return}seenRecv[d.mid]=Date.now();save("chatku_seen",seenRecv)}
     addContact(from,d.name);
     var m={dir:"them",kind:d.kind||"text",text:d.text||"",name:d.fname||"",mime:d.mime||"",ts:d.ts||Date.now()};
     if(d.data){try{m.url=URL.createObjectURL(new Blob([d.data],{type:d.mime||"application/octet-stream"}))}catch(e){}}
     if(d.dataUrl)m.url=d.dataUrl;
     pushMsg(from,m,true);
+    if(d.mid)sendAck(from,[d.mid]);
     if(activePeer!==from)toast("💌 Pesan baru dari "+(contacts[from]?contacts[from].name:"teman"));
   }
 }
+function statusText(st){
+  if(st==="menunggu")return "⏳ menunggu penerima online";
+  if(st==="terkirim")return "✓ terkirim, menunggu diterima";
+  if(st==="diterima")return "✓✓ diterima";
+  if(st==="gagal")return "⚠️ belum terkirim, coba lagi";
+  return "";
+}
+function updateMsgStatus(mid,st){
+  Object.keys(history).forEach(function(k){(history[k]||[]).forEach(function(r){if(r.mid===mid)r.status=st})});
+  persist();
+  var el=document.querySelector('[data-mid="'+mid+'"] .stt');
+  if(el)el.textContent=statusText(st);
+}
 function pushMsg(peerId,m,store){
   if(!history[peerId])history[peerId]=[];
-  var rec={dir:m.dir,kind:m.kind,text:m.text,name:m.name,mime:m.mime,ts:m.ts,fromName:m.fromName||""};
+  var rec={dir:m.dir,kind:m.kind,text:m.text,name:m.name,mime:m.mime,ts:m.ts,fromName:m.fromName||"",mid:m.mid||"",status:m.status||""};
   if(m.dataUrl&&m.dataUrl.length<1500000)rec.dataUrl=m.dataUrl;
   history[peerId].push(rec);
   if(history[peerId].length>300)history[peerId]=history[peerId].slice(-300);
@@ -424,38 +457,104 @@ $("backBtn").onclick=function(){activePeer=null;activeGroup=null;$("chatView").s
 function updateChatStatus(){
   if(!activePeer)return;
   var on=isOnline(activePeer);
-  $("chatStatus").innerHTML='<span class="dot'+(on?" on":"")+'"></span> '+(on?"online":"offline — pesan terkirim saat dia membuka aplikasi");
+  $("chatStatus").innerHTML='<span class="dot'+(on?" on":"")+'"></span> '+(on?"online":"offline — pesan disimpan, masuk saat dia membuka aplikasi");
   if(contacts[activePeer])$("chatName").textContent=contacts[activePeer].name;
 }
 function scrollMsgs(){var m=$("msgs");m.scrollTop=m.scrollHeight}
 function fmtTime(ts){var d=new Date(ts);return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
 function appendMsgEl(m){
-  var div=document.createElement("div");div.className="msg "+m.dir;
+  var div=document.createElement("div");div.className="msg "+m.dir;if(m.mid)div.setAttribute("data-mid",m.mid);
   var inner=m.fromName?'<div class="sender">'+esc(m.fromName)+'</div>':"";
   if(m.kind==="image"&&m.url)inner='<img src="'+m.url+'" alt="foto">';
   else if(m.kind==="video"&&m.url)inner='<video src="'+m.url+'" controls playsinline></video>';
   else if(m.kind==="audio"&&m.url)inner='🎤 <audio src="'+m.url+'" controls></audio>';
   else if(m.kind!=="text")inner="📎 "+esc(m.name||"berkas");
   if(m.text)inner+='<div>'+esc(m.text).replace(/\n/g,"<br>")+'</div>';
-  inner+='<div class="time">'+fmtTime(m.ts)+'</div>';
+  inner+='<div class="time">'+fmtTime(m.ts)+(m.dir==="me"&&m.status?' · <span class="stt">'+statusText(m.status)+'</span>':"")+'</div>';
   div.innerHTML=inner;$("msgs").appendChild(div);scrollMsgs();
 }
 function sysMsg(t){var d=document.createElement("div");d.className="sys";d.textContent=t;$("msgs").appendChild(d);scrollMsgs()}
 
+function bufToDataUrl(buf,mime){
+  try{
+    var bytes=new Uint8Array(buf),bin="";
+    for(var i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+32768));
+    return "data:"+(mime||"application/octet-stream")+";base64,"+btoa(bin);
+  }catch(e){return null}
+}
 function sendPayload(payload,localMsg){
   if(activeGroup){sendGroupPayload(payload,localMsg);return true}
-  var target=activePeer,c=conns[target];
+  var target=activePeer;
+  var mid=rand(16);payload.mid=mid;localMsg.mid=mid;localMsg.status="menunggu";
+  var dataUrl=localMsg.dataUrl||payload.dataUrl||null;
+  if(!dataUrl&&payload.data&&payload.data.byteLength<700000)dataUrl=bufToDataUrl(payload.data,payload.mime);
+  var entry={mid:mid,to:target,kind:payload.kind||"text",text:payload.text||"",dataUrl:dataUrl,fname:payload.fname||"",mime:payload.mime||"",ts:payload.ts||Date.now(),name:myName,big:(!dataUrl&&payload.t==="media")?1:0};
   pushMsg(target,localMsg,true);
-  if(c&&c.open){c.send(payload);return true}
-  connectTo(target);
-  setTimeout(function(){
-    var c2=conns[target];
-    if(c2&&c2.open){c2.send(payload);return}
-    if(mqttReady){mqttSendPayload(target,payload)}
-    else toast("Belum tersambung. Pesan tersimpan di sini, kirim lagi saat temanmu online 🙏");
-  },3500);
+  outbox.push(entry);save("chatku_outbox",outbox);
+  deliverEntry(entry,payload);
+  if(entry.big)toast("Berkas besar: terkirim saat temanmu online dan aplikasi ini terbuka 🙏");
   return true;
 }
+function deliverEntry(entry,payload){
+  var c=conns[entry.to],sent=false;
+  if(c&&c.open){try{c.send(payload||entryPayload(entry));sent=true}catch(e){}}
+  else connectTo(entry.to);
+  publishMailbox(entry.to);
+  if(sent||mqttReady)updateMsgStatus(entry.mid,"terkirim");
+  if(!sent&&mqttReady&&!entry.big)mqttSendPayload(entry.to,entryPayload(entry));
+}
+function entryPayload(e){
+  if(e.kind==="text")return{t:"msg",kind:"text",text:e.text,name:e.name,ts:e.ts,mid:e.mid};
+  return{t:"media",kind:e.kind,fname:e.fname,mime:e.mime,dataUrl:e.dataUrl,name:e.name,ts:e.ts,mid:e.mid};
+}
+function publishMailbox(to){
+  var now=Date.now();
+  var msgs=outbox.filter(function(e){return e.to===to&&!e.big&&now-e.ts<7*24*3600*1000}).slice(-20)
+    .map(function(e){return{mid:e.mid,kind:e.kind,text:e.text,dataUrl:e.dataUrl,fname:e.fname,mime:e.mime,ts:e.ts}});
+  var topic="chatku/v2/inbox/"+to+"/"+myId;
+  if(!msgs.length){mqttSendTopic(topic,null,true);return}
+  mqttSendTopic(topic,{t:"mailbox",name:myName,msgs:msgs},true);
+}
+function sendAck(to,mids){
+  if(!mids.length)return;
+  var list=ackedSent[to]||[];
+  mids.forEach(function(m){if(list.indexOf(m)<0)list.push(m)});
+  ackedSent[to]=list.slice(-100);save("chatku_acked",ackedSent);
+  mqttSend(to,{t:"ack",mids:mids});
+  mqttSendTopic("chatku/v2/ack/"+to+"/"+myId,{t:"ackbox",mids:ackedSent[to]},true);
+}
+function handleAck(mids){
+  if(!mids||!mids.length)return;
+  var tos={};
+  mids.forEach(function(mid){
+    outbox=outbox.filter(function(e){if(e.mid===mid){tos[e.to]=1;return false}return true});
+    updateMsgStatus(mid,"diterima");
+  });
+  save("chatku_outbox",outbox);
+  Object.keys(tos).forEach(publishMailbox);
+}
+function onMailbox(from,d){
+  addContact(from,d.name);
+  var mids=[];
+  (d.msgs||[]).forEach(function(m){
+    mids.push(m.mid);
+    if(seenRecv[m.mid])return;
+    seenRecv[m.mid]=Date.now();
+    pushMsg(from,{dir:"them",kind:m.kind||"text",text:m.text||"",name:m.fname||"",mime:m.mime||"",ts:m.ts||Date.now(),url:m.dataUrl||"",dataUrl:m.dataUrl||""},true);
+    if(activePeer!==from)toast("💌 Pesan baru dari "+(contacts[from]?contacts[from].name:"teman"));
+  });
+  save("chatku_seen",seenRecv);
+  sendAck(from,mids);
+}
+setInterval(function(){
+  var now=Date.now(),changed=false;
+  outbox=outbox.filter(function(e){
+    if(now-e.ts>7*24*3600*1000){updateMsgStatus(e.mid,"gagal");changed=true;return false}
+    return true;
+  });
+  if(changed)save("chatku_outbox",outbox);
+  outbox.slice().forEach(function(e){deliverEntry(e)});
+},25000);
 function sendText(){
   var t=$("textIn").value.trim();if(!t||(!activePeer&&!activeGroup))return;
   if(sendPayload({t:"msg",kind:"text",text:t,name:myName,ts:Date.now()},{dir:"me",kind:"text",text:t,ts:Date.now()})){$("textIn").value="";$("textIn").style.height="auto"}
@@ -489,7 +588,7 @@ function compressImage(file,cb){
 function sendMedia(buf,dataUrl,kind,fname,mime){
   var local={dir:"me",kind:kind,name:fname,mime:mime,ts:Date.now(),dataUrl:dataUrl};
   local.url=dataUrl||URL.createObjectURL(new Blob([buf],{type:mime}));
-  sendPayload({t:"media",kind:kind,fname:fname,mime:mime,data:buf,name:myName,ts:local.ts},local);
+  sendPayload({t:"media",kind:kind,fname:fname,mime:mime,data:buf,dataUrl:dataUrl,name:myName,ts:local.ts},local);
 }
 
 /* pesan suara */
@@ -524,7 +623,7 @@ $("tabGrup").onclick=function(){switchTab("grup");renderGroups()};
 function joinGroup(gid,name){
   if(!groups[gid])groups[gid]={name:name||"Grup",last:Date.now()};
   else if(name)groups[gid].name=name;
-  groups[gid].last=Date.now();persist();renderGroups();mqttSubscribeGroup(gid);groupPing(gid);
+  groups[gid].last=Date.now();persist();renderGroups();mqttSubscribeGroup(gid);mqttSubscribe("chatku/v2/grupbox/"+gid+"/+");groupPing(gid);
 }
 $("createGroupBtn").onclick=function(){
   var name=$("groupNameIn").value.trim();if(!name){toast("Tulis nama grupnya dulu ya 😊");return}
@@ -569,10 +668,24 @@ function updateGroupStatus(){
   renderGroups();
 }
 function groupPing(gid){if(gid)mqttSendTopic("chatku/v1/grup-"+gid,{t:"gping",gid:gid,name:myName})}
+function publishGroupBox(gid){
+  var msgs=(goutbox[gid]||[]).slice(-20);
+  var topic="chatku/v2/grupbox/"+gid+"/"+myId;
+  if(!msgs.length){mqttSendTopic(topic,null,true);return}
+  mqttSendTopic(topic,{t:"gmailbox",gid:gid,name:myName,msgs:msgs},true);
+}
 function sendGroupPayload(payload,localMsg){
-  var gid=activeGroup;localMsg.fromName=myName;
+  var gid=activeGroup;localMsg.fromName=myName;localMsg.status="terkirim";
+  var mid=rand(12);seenMids[mid]=1;localMsg.mid=mid;
   pushMsg("grup:"+gid,localMsg,true);
-  var mid=rand(12);seenMids[mid]=1;
+  var gdataUrl=localMsg.dataUrl||payload.dataUrl||null;
+  if(!gdataUrl&&payload.data&&payload.data.byteLength<700000)gdataUrl=bufToDataUrl(payload.data,payload.mime);
+  if(payload.kind==="text"||gdataUrl){
+    if(!goutbox[gid])goutbox[gid]=[];
+    goutbox[gid].push({mid:mid,kind:payload.kind||"text",text:payload.text||"",dataUrl:gdataUrl,fname:payload.fname||"",mime:payload.mime||"",ts:payload.ts||Date.now()});
+    goutbox[gid]=goutbox[gid].slice(-20);save("chatku_goutbox",goutbox);
+    publishGroupBox(gid);
+  }
   if(payload.t==="media"&&payload.data){
     var bytes=new Uint8Array(payload.data),bin="";
     for(var i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+32768));
@@ -583,6 +696,19 @@ function sendGroupPayload(payload,localMsg){
   }
 }
 var gChunkBuf={};
+function onGroupBox(from,d){
+  if(!d.gid||!groups[d.gid])return;
+  if(!groupMembers[d.gid])groupMembers[d.gid]={};
+  groupMembers[d.gid][from]={name:d.name||"Anggota",last:Date.now()};
+  (d.msgs||[]).forEach(function(m){
+    if(seenMids[m.mid]||seenRecv[m.mid])return;
+    seenMids[m.mid]=1;seenRecv[m.mid]=Date.now();
+    groups[d.gid].last=Date.now();
+    pushMsg("grup:"+d.gid,{dir:"them",kind:m.kind||"text",text:m.text||"",name:m.fname||"",mime:m.mime||"",ts:m.ts||Date.now(),fromName:d.name||"Anggota",url:m.dataUrl||"",dataUrl:m.dataUrl||""},true);
+    if(activeGroup!==d.gid)toast("👥 Pesan grup baru dari "+(d.name||"anggota"));
+  });
+  save("chatku_seen",seenRecv);updateGroupStatus();
+}
 function onGroupData(from,d){
   if(!d||!d.gid||!groups[d.gid])return;
   if(!groupMembers[d.gid])groupMembers[d.gid]={};
@@ -730,8 +856,14 @@ function initMqtt(){
     if(type===2){ // CONNACK -> subscribe topik sendiri
       mqttReady=true;
       mqttSubscribe("chatku/v1/"+myId);
-      Object.keys(groups).forEach(mqttSubscribeGroup);
-      mqttQueue.splice(0).forEach(function(q){mqttSendTopic(q[0],q[1])});
+      mqttSubscribe("chatku/v2/inbox/"+myId+"/+");
+      mqttSubscribe("chatku/v2/ack/"+myId+"/+");
+      aliases.forEach(function(a){mqttSubscribe("chatku/v1/"+a);mqttSubscribe("chatku/v2/inbox/"+a+"/+")});
+      Object.keys(groups).forEach(function(gid){mqttSubscribeGroup(gid);mqttSubscribe("chatku/v2/grupbox/"+gid+"/+")});
+      mqttQueue.splice(0).forEach(function(q){mqttSendTopic(q[0],q[1],q[2])});
+      var tos={};outbox.forEach(function(e){tos[e.to]=1;updateMsgStatus(e.mid,"terkirim")});
+      Object.keys(tos).forEach(publishMailbox);
+      Object.keys(goutbox).forEach(publishGroupBox);
       Object.keys(contacts).forEach(mqttPing);
       Object.keys(groups).forEach(groupPing);
       if(inviteId)mqttSend(inviteId,{t:"hello",name:myName});
@@ -741,7 +873,14 @@ function initMqtt(){
       var tlen=(d[i]<<8)|d[i+1];i+=2;
       var topic=new TextDecoder().decode(d.slice(i,i+tlen));i+=tlen;
       var payload=new TextDecoder().decode(d.slice(i));
-      try{var obj=JSON.parse(payload);if(obj&&obj.from&&obj.from!==myId){if(topic.indexOf("chatku/v1/grup-")===0)onGroupData(obj.from,obj);else onData(obj.from,obj)}}catch(e){}
+      if(!payload)return;
+      try{var obj=JSON.parse(payload);if(obj&&obj.from&&obj.from!==myId){
+        if(topic.indexOf("chatku/v2/inbox/")===0)onMailbox(obj.from,obj);
+        else if(topic.indexOf("chatku/v2/ack/")===0)handleAck(obj.mids||[]);
+        else if(topic.indexOf("chatku/v2/grupbox/")===0)onGroupBox(obj.from,obj);
+        else if(topic.indexOf("chatku/v1/grup-")===0)onGroupData(obj.from,obj);
+        else onData(obj.from,obj);
+      }}catch(e){}
     }
   };
   mqttWs.onclose=function(){mqttReady=false;setTimeout(initMqtt,5000)};
@@ -756,11 +895,11 @@ function mqttSubscribe(topic){
   try{mqttWs.send(mqttPacket(0x82,body))}catch(e){}
 }
 function mqttSubscribeGroup(gid){mqttSubscribe("chatku/v1/grup-"+gid)}
-function mqttSendTopic(topic,obj){
-  obj.from=myId;
-  if(!mqttReady){mqttQueue.push([topic,obj]);return}
-  var body=encStr(topic).concat(Array.from(new TextEncoder().encode(JSON.stringify(obj))));
-  try{mqttWs.send(mqttPacket(0x30,body))}catch(e){}
+function mqttSendTopic(topic,obj,retained){
+  if(obj)obj.from=myId;
+  if(!mqttReady){mqttQueue.push([topic,obj,retained]);return}
+  var body=encStr(topic).concat(obj?Array.from(new TextEncoder().encode(JSON.stringify(obj))):[]);
+  try{mqttWs.send(mqttPacket(retained?0x31:0x30,body))}catch(e){}
 }
 function mqttSend(to,obj){mqttSendTopic("chatku/v1/"+to,obj)}
 function mqttPing(id){if(id&&id!==myId)mqttSend(id,{t:"ping",name:myName})}
@@ -769,7 +908,7 @@ function mqttSendPayload(to,payload){
     var bytes=new Uint8Array(payload.data),bin="";
     for(var i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+32768));
     var b64=btoa(bin),CH=160000,total=Math.ceil(b64.length/CH),cid=rand(8);
-    for(var j=0;j<total;j++)mqttSend(to,{t:"chunk",cid:cid,idx:j,total:total,part:b64.slice(j*CH,(j+1)*CH),kind:payload.kind,fname:payload.fname,mime:payload.mime,name:payload.name,ts:payload.ts});
+    for(var j=0;j<total;j++)mqttSend(to,{t:"chunk",cid:cid,idx:j,total:total,part:b64.slice(j*CH,(j+1)*CH),kind:payload.kind,fname:payload.fname,mime:payload.mime,name:payload.name,ts:payload.ts,mid:payload.mid});
   }else{
     var copy={};for(var k in payload)copy[k]=payload[k];
     mqttSend(to,copy);
@@ -781,6 +920,12 @@ function start(){
   var alreadyGroup=!!(inviteGroup&&groups[inviteGroup]);
   if(inviteGroup)joinGroup(inviteGroup,inviteGroupName||"Grup");
   renderInvite();renderContacts();renderGroups();initPeer();initMqtt();
+  if(adopted)showNotice("ID lamamu sudah dipindah ke alamat baru ini. Undangan lama tetap mengarah ke kamu, dan pesan yang menunggu akan masuk.");
+  else if(onOldOrigin&&!inviteId&&!inviteGroup){
+    var nb=$("notice");nb.style.display="block";
+    nb.innerHTML="Ini alamat lama ChatKu. Pindah ke alamat baru supaya undangan dan pesanmu tidak terpisah. <button class=\"btn small\" id=\"moveBtn\" style=\"margin-top:8px\">Pindah ke alamat baru</button>";
+    $("moveBtn").onclick=function(){location.href=CANON+"?adopt="+encodeURIComponent(myId)+"&aname="+encodeURIComponent(myName)};
+  }
   if(ownInvite){
     switchTab("pribadi");
     showNotice("Ini link undanganmu sendiri — kirim ke temanmu. Teman yang membukanya akan langsung masuk chat pribadi denganmu. Di bawah ini daftar chat pribadimu.");
