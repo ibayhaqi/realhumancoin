@@ -103,9 +103,16 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
       <div id="tabs">
         <button class="tab active" id="tabPribadi">💌 Chat Pribadi</button>
         <button class="tab" id="tabGrup">👥 Chat Grup</button>
+        <button class="tab" id="tabUndang">🎟️ Undang teman</button>
       </div>
       <div id="notice"></div>
       <div id="panePribadi">
+      <div class="card">
+        <h2>💌 Teman ngobrolku</h2>
+        <div id="contacts"><div class="empty">Belum ada teman 😊</div></div>
+      </div>
+      </div>
+      <div id="paneUndang" style="display:none">
       <div class="card">
         <h2>🎟️ Undangan chat pribadiku</h2>
         <div id="qrBox"></div>
@@ -115,10 +122,6 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
           <button class="btn coral" id="shareBtn">📤 Bagikan</button>
           <button class="btn ghost" id="dlQrBtn">⬇️ Simpan QR</button>
         </div>
-      </div>
-      <div class="card">
-        <h2>💌 Teman ngobrolku</h2>
-        <div id="contacts"><div class="empty">Belum ada teman 😊</div></div>
       </div>
       </div>
       <div id="paneGrup" style="display:none">
@@ -207,7 +210,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 <script>
 (function(){
 "use strict";
-var APP_VERSION="v2027.01.01-4";
+var APP_VERSION="v2027.01.01-5";
 var $=function(id){return document.getElementById(id)};
 function toast(t){var e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(function(){e.classList.remove("show")},2600)}
 function showNotice(t){var e=$("notice");e.textContent=t;e.style.display="block"}
@@ -617,11 +620,14 @@ $("micBtn").onclick=function(){
 function switchTab(which){
   $("tabPribadi").className="tab"+(which==="pribadi"?" active":"");
   $("tabGrup").className="tab"+(which==="grup"?" active":"");
+  $("tabUndang").className="tab"+(which==="undang"?" active":"");
   $("panePribadi").style.display=which==="pribadi"?"block":"none";
   $("paneGrup").style.display=which==="grup"?"block":"none";
+  $("paneUndang").style.display=which==="undang"?"block":"none";
 }
 $("tabPribadi").onclick=function(){switchTab("pribadi")};
 $("tabGrup").onclick=function(){switchTab("grup");renderGroups()};
+$("tabUndang").onclick=function(){switchTab("undang");renderInvite()};
 function joinGroup(gid,name){
   if(!groups[gid])groups[gid]={name:name||"Grup",last:Date.now()};
   else if(name)groups[gid].name=name;
