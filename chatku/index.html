@@ -207,7 +207,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 <script>
 (function(){
 "use strict";
-var APP_VERSION="v2027.01.01-3";
+var APP_VERSION="v2027.01.01-4";
 var $=function(id){return document.getElementById(id)};
 function toast(t){var e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(function(){e.classList.remove("show")},2600)}
 function showNotice(t){var e=$("notice");e.textContent=t;e.style.display="block"}
@@ -777,8 +777,9 @@ $("dlGroupQrBtn").onclick=function(){
   a.href=c?c.toDataURL("image/png"):(img?img.src:"");a.click();toast("QR grup disimpan ⬇️");
 };
 
-/* ---------- telpon suara ---------- */
+/* ---------- telpon suara (sinyal lewat kotak surat HTTPS) ---------- */
 var currentCall=null,localStream=null,callTimer=null,callStart=0;
+var rtc=null,rtcCallId=null,rtcPeerId=null,rtcRole=null,seenCallSig={},pendingOffer=null,callTimeout=null;
 function showCall(title,desc,buttons){
   $("callTitle").textContent=title;$("callDesc").textContent=desc;
   var box=$("callBtns");box.innerHTML="";
@@ -788,43 +789,110 @@ function showCall(title,desc,buttons){
   $("callModal").style.display="flex";
 }
 function hideCall(){$("callModal").style.display="none";clearInterval(callTimer)}
-function endCallUI(msg){
+function stopLocalStream(){if(localStream){localStream.getTracks().forEach(function(t){t.stop()});localStream=null}}
+function endCallUI(msg,notify){
+  if(notify&&rtcPeerId&&rtcCallId&&typeof sbSignal==="function")sbSignal(rtcPeerId,{kind:"end",callId:rtcCallId});
+  if(rtc){try{rtc.close()}catch(e){}rtc=null}
   if(currentCall){try{currentCall.close()}catch(e){}currentCall=null}
-  if(localStream){localStream.getTracks().forEach(function(t){t.stop()});localStream=null}
-  hideCall();if(msg)toast(msg);
+  rtcCallId=null;rtcPeerId=null;rtcRole=null;pendingOffer=null;callStart=0;
+  if(callTimeout){clearTimeout(callTimeout);callTimeout=null}
+  stopLocalStream();hideCall();if(msg)toast(msg);
 }
-function wireCall(call,peerId){
-  currentCall=call;
-  call.on("stream",function(remote){
-    $("remoteAudio").srcObject=remote;
-    callStart=Date.now();
-    var nm=contacts[peerId]?contacts[peerId].name:"Teman";
-    showCall(nm,"Tersambung 📞 00:00",[
-      {icon:"🔇",color:"#7a8b89",label:"Bisu / bunyi",fn:function(){if(localStream)localStream.getAudioTracks().forEach(function(t){t.enabled=!t.enabled});toast("Mikrofon "+(localStream&&localStream.getAudioTracks()[0].enabled?"menyala":"bisu"))}},
-      {icon:"📵",color:"#ff7a66",label:"Akhiri",fn:function(){endCallUI("Telpon diakhiri")}}
-    ]);
-    clearInterval(callTimer);
-    callTimer=setInterval(function(){
-      var s=Math.floor((Date.now()-callStart)/1000);
-      $("callDesc").textContent="Tersambung 📞 "+("0"+Math.floor(s/60)).slice(-2)+":"+("0"+(s%60)).slice(-2);
-    },1000);
+function connectedUI(peerId){
+  if(callStart)return;
+  callStart=Date.now();
+  var nm=contacts[peerId]?contacts[peerId].name:"Teman";
+  showCall(nm,"Tersambung 📞 00:00",[
+    {icon:"🔇",color:"#7a8b89",label:"Bisu / bunyi",fn:function(){if(localStream)localStream.getAudioTracks().forEach(function(t){t.enabled=!t.enabled});toast("Mikrofon "+(localStream&&localStream.getAudioTracks()[0].enabled?"menyala":"bisu"))}},
+    {icon:"📵",color:"#ff7a66",label:"Akhiri",fn:function(){endCallUI("Telpon diakhiri",true)}}
+  ]);
+  clearInterval(callTimer);
+  callTimer=setInterval(function(){
+    var s=Math.floor((Date.now()-callStart)/1000);
+    $("callDesc").textContent="Tersambung 📞 "+("0"+Math.floor(s/60)).slice(-2)+":"+("0"+(s%60)).slice(-2);
+  },1000);
+}
+function newRtc(peerId){
+  var pc=new RTCPeerConnection({iceServers:[
+    {urls:"stun:stun.l.google.com:19302"},
+    {urls:["turn:eu-0.turn.peerjs.com:3478","turn:us-0.turn.peerjs.com:3478"],username:"peerjs",credential:"peerjsp"},
+    {urls:"turn:openrelay.metered.ca:80",username:"openrelayproject",credential:"openrelayproject"},
+    {urls:"turn:openrelay.metered.ca:443",username:"openrelayproject",credential:"openrelayproject"}
+  ]});
+  pc.ontrack=function(ev){var a=$("remoteAudio");a.srcObject=ev.streams[0];a.play&&a.play().catch(function(){});connectedUI(peerId)};
+  pc.onconnectionstatechange=function(){
+    if(pc.connectionState==="connected")connectedUI(peerId);
+    if(pc.connectionState==="failed"&&rtc===pc)endCallUI("Telpon gagal tersambung 🙏",true);
+    if(pc.connectionState==="disconnected"&&rtc===pc&&callStart)setTimeout(function(){if(rtc===pc&&pc.connectionState==="disconnected")endCallUI("Telpon terputus 🙏",false)},8000);
+  };
+  return pc;
+}
+function waitIce(pc){
+  return new Promise(function(res){
+    if(pc.iceGatheringState==="complete"){res();return}
+    var done=false;
+    function fin(){if(!done){done=true;res()}}
+    pc.onicegatheringstatechange=function(){if(pc.iceGatheringState==="complete")fin()};
+    setTimeout(fin,3500);
   });
-  call.on("close",function(){endCallUI("Telpon selesai")});
-  call.on("error",function(){endCallUI("Telpon gagal tersambung 🙏")});
 }
 $("callBtn").onclick=function(){
   if(!activePeer)return;
-  if(!isOnline(activePeer)){toast("Temanmu offline, telpon hanya bisa saat dia membuka aplikasi 🙏");connectTo(activePeer);mqttPing(activePeer);return}
-  if(!navigator.mediaDevices){toast("Browser tidak mendukung telpon 🙏");return}
-  var nm=contacts[activePeer]?contacts[activePeer].name:"Teman";
-  showCall(nm,"Memanggil… 📞",[{icon:"📵",color:"#ff7a66",label:"Batal",fn:function(){endCallUI("Panggilan dibatalkan")}}]);
+  if(!navigator.mediaDevices||!window.RTCPeerConnection){toast("Browser tidak mendukung telpon 🙏");return}
+  var target=activePeer,nm=contacts[target]?contacts[target].name:"Teman";
+  rtcPeerId=target;rtcRole="caller";rtcCallId="c"+Date.now().toString(36)+rand(6);
+  showCall(nm,"Memanggil… 📞",[{icon:"📵",color:"#ff7a66",label:"Batal",fn:function(){endCallUI("Panggilan dibatalkan",true)}}]);
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
-    localStream=stream;
-    var call=peer.call(activePeer,stream,{metadata:{name:myName}});
-    wireCall(call,activePeer);
-    setTimeout(function(){if(currentCall===call&&!callStart)endCallUI("Tidak diangkat 🙏")},45000);
-  }).catch(function(){hideCall();toast("Izin mikrofon ditolak, telpon dibatalkan 🙏")});
+    localStream=stream;rtc=newRtc(target);
+    stream.getTracks().forEach(function(t){rtc.addTrack(t,stream)});
+    return rtc.createOffer();
+  }).then(function(offer){return rtc.setLocalDescription(offer)}).then(function(){return waitIce(rtc)}).then(function(){
+    if(!rtc)return;
+    sbSignal(target,{kind:"offer",callId:rtcCallId,sdp:rtc.localDescription.sdp});
+    callTimeout=setTimeout(function(){if(rtc&&!callStart)endCallUI("Tidak diangkat 🙏",true)},45000);
+  }).catch(function(){endCallUI("Izin mikrofon ditolak, telpon dibatalkan 🙏",false)});
 };
+function acceptOffer(from,sig){
+  var nm=contacts[from]?contacts[from].name:"Teman";
+  rtcPeerId=from;rtcRole="callee";rtcCallId=sig.callId;
+  showCall(nm,"Menyambungkan… 📞",[{icon:"📵",color:"#ff7a66",label:"Batal",fn:function(){endCallUI("Telpon dibatalkan",true)}}]);
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    localStream=stream;rtc=newRtc(from);
+    stream.getTracks().forEach(function(t){rtc.addTrack(t,stream)});
+    return rtc.setRemoteDescription({type:"offer",sdp:sig.sdp});
+  }).then(function(){return rtc.createAnswer()}).then(function(ans){return rtc.setLocalDescription(ans)}).then(function(){return waitIce(rtc)}).then(function(){
+    if(!rtc)return;
+    sbSignal(from,{kind:"answer",callId:rtcCallId,sdp:rtc.localDescription.sdp});
+    callTimeout=setTimeout(function(){if(rtc&&!callStart)endCallUI("Telpon gagal tersambung 🙏",true)},30000);
+  }).catch(function(){endCallUI("Izin mikrofon ditolak 🙏",true)});
+}
+function onCallSignal(from,sig){
+  if(!sig||!sig.id||seenCallSig[sig.id])return;
+  seenCallSig[sig.id]=1;
+  if(Date.now()-(sig.ts||0)>90000)return;
+  addContact(from,sig.name||(contacts[from]&&contacts[from].name)||"Teman");
+  if(sig.kind==="offer"){
+    if(rtc||pendingOffer){sbSignal(from,{kind:"busy",callId:sig.callId});return}
+    pendingOffer={from:from,sig:sig};
+    var nm=contacts[from]?contacts[from].name:"Teman";
+    showCall(nm,"Telpon masuk… 📞",[
+      {icon:"📞",color:"#2ec46b",label:"Terima",fn:function(){var po=pendingOffer;pendingOffer=null;if(po)acceptOffer(po.from,po.sig)}},
+      {icon:"📵",color:"#ff7a66",label:"Tolak",fn:function(){pendingOffer=null;sbSignal(from,{kind:"reject",callId:sig.callId});hideCall();toast("Telpon ditolak")}}
+    ]);
+    try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}
+    setTimeout(function(){if(pendingOffer&&pendingOffer.sig.callId===sig.callId){pendingOffer=null;hideCall();toast("Panggilan tidak terjawab 📞")}},45000);
+  }
+  else if(sig.kind==="answer"&&rtc&&rtcRole==="caller"&&sig.callId===rtcCallId){
+    rtc.setRemoteDescription({type:"answer",sdp:sig.sdp}).catch(function(){});
+  }
+  else if((sig.kind==="reject"||sig.kind==="busy")&&sig.callId===rtcCallId){
+    endCallUI(sig.kind==="busy"?"Temanmu sedang telpon 🙏":"Telpon ditolak 🙏",false);
+  }
+  else if(sig.kind==="end"&&(sig.callId===rtcCallId||(pendingOffer&&sig.callId===pendingOffer.sig.callId))){
+    pendingOffer=null;endCallUI("Telpon selesai",false);
+  }
+}
+function wireCall(call,peerId){currentCall=call;call.on("stream",function(remote){$("remoteAudio").srcObject=remote;connectedUI(peerId)});call.on("close",function(){endCallUI("Telpon selesai",false)});call.on("error",function(){endCallUI("Telpon gagal tersambung 🙏",false)})}
 function onIncomingCall(call){
   var from=call.peer,nm=(call.metadata&&call.metadata.name)||(contacts[from]&&contacts[from].name)||"Teman";
   addContact(from,nm);
@@ -955,6 +1023,7 @@ function sbRead(k){return sbFetch("/rest/v1/players?telegram_id=eq."+sbRowId(k)+
 function sbWrite(k,mut){return sbRead(k).then(function(st){st.chatku=1;if(!st.boxes)st.boxes={};mut(st);var body=JSON.stringify([{telegram_id:sbRowId(k),username:"chatku_box",first_name:"ChatKu",coins:0,dollar:0,staked:0,state:st}]);return sbFetch("/rest/v1/players?on_conflict=telegram_id",{method:"POST",headers:{"Prefer":"resolution=merge-duplicates"},body:body}).then(function(r){if(!r.ok)throw 0;sbReady=true;relayStatus();return true})}).catch(function(){sbReady=false;relayStatus();return false})}
 function sbPublishMailbox(to,msgs){sbWrite(to,function(st){var b=st.boxes[myId]||{};b.name=myName;b.msgs=msgs;b.ts=Date.now();st.boxes[myId]=b})}
 function sbPublishAck(to){sbWrite(to,function(st){var b=st.boxes[myId]||{};b.name=myName;b.acks=ackedSent[to]||[];b.ts=Date.now();st.boxes[myId]=b})}
+function sbSignal(to,sig){if(!to||to===myId)return;sig.id="s"+Date.now().toString(36)+rand(8);sig.ts=Date.now();sig.name=myName;sbWrite(to,function(st){var b=st.boxes[myId]||{};b.name=myName;b.calls=(b.calls||[]).concat([sig]).slice(-20);b.ts=Date.now();st.boxes[myId]=b})}
 function sbHello(to){if(!to||to===myId)return;sbWrite(to,function(st){var b=st.boxes[myId]||{};b.name=myName;b.hello=Date.now();st.boxes[myId]=b})}
 function sbPublishGroup(gid,msgs){sbWrite("grup:"+gid,function(st){var b=st.boxes[myId]||{};b.name=myName;b.msgs=msgs;b.ping=Date.now();st.boxes[myId]=b})}
 function sbProcessBox(from,b,gid){
@@ -963,13 +1032,14 @@ function sbProcessBox(from,b,gid){
   if(b.hello&&sbSeenHello[from]!==b.hello){sbSeenHello[from]=b.hello;lastSeen[from]=Date.now();addContact(from,b.name);renderContacts();updateChatStatus();sbHello(from)}
   if(b.msgs&&b.msgs.length)onMailbox(from,{name:b.name,msgs:b.msgs});
   if(b.acks&&b.acks.length)handleAck(b.acks);
+  if(b.calls&&b.calls.length)b.calls.forEach(function(sig){onCallSignal(from,sig)});
 }
 function sbPoll(){
   sbRead(myId).then(function(st){Object.keys(st.boxes||{}).forEach(function(f){sbProcessBox(f,st.boxes[f],null)})}).catch(function(){sbReady=false;relayStatus()});
   aliases.forEach(function(a){sbRead(a).then(function(st){Object.keys(st.boxes||{}).forEach(function(f){sbProcessBox(f,st.boxes[f],null)})}).catch(function(){})});
   Object.keys(groups).forEach(function(gid){sbRead("grup:"+gid).then(function(st){Object.keys(st.boxes||{}).forEach(function(f){sbProcessBox(f,st.boxes[f],gid)})}).catch(function(){})});
 }
-function initSb(){sbPoll();setInterval(sbPoll,3000);
+function initSb(){sbPoll();setInterval(sbPoll,1500);
   var tos={};outbox.forEach(function(e){tos[e.to]=1});Object.keys(tos).forEach(publishMailbox);
   Object.keys(goutbox).forEach(publishGroupBox);
   if(inviteId)sbHello(inviteId);
