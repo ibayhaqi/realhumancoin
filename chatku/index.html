@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ChatKu — Ngobrol Seru Berdua</title>
-<meta name="description" content="Aplikasi chat pribadi: teks, foto, video, pesan suara, dan telpon. Masuk lewat link undangan, langsung ngobrol berdua.">
+<title>ChatKu — Chat Pribadi & Grup</title>
+<meta name="description" content="Aplikasi chat pribadi dan grup: teks, foto, video, pesan suara, dan telpon. Masuk lewat link undangan, langsung ngobrol.">
 <meta property="og:title" content="ChatKu — Ngobrol Seru Berdua">
 <meta property="og:description" content="Buka link undangan ini untuk ngobrol pribadi denganku: teks, foto, video, pesan suara, telpon.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐱</text></svg>">
@@ -18,6 +18,16 @@ header{padding:14px 16px 10px;display:flex;align-items:center;gap:10px}
 .logo{font-size:34px;line-height:1}
 h1{font-size:22px;margin:0}
 .sub{font-size:12.5px;color:var(--muted)}
+#tabs{display:flex;gap:8px;padding:6px 14px 2px}
+.tab{flex:1;border:0;border-radius:999px;padding:12px;font-size:15px;font-weight:700;cursor:pointer;background:#eef6f4;color:var(--muted)}
+.tab.active{background:var(--mint);color:#fff}
+#groupNameIn{width:100%;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;font-size:15px;margin:6px 0 10px}
+.linkbox{word-break:break-all;font-size:12.5px;background:#f4faf8;border:1px dashed #bfe6da;border-radius:12px;padding:10px;color:#166e5a}
+.qrbox{display:flex;justify-content:center;padding:12px;background:#fff;border-radius:16px;margin:10px 0}
+.qrbox img,.qrbox canvas{max-width:220px;height:auto}
+.msg .sender{font-size:12px;font-weight:700;color:var(--mint-d);margin-bottom:2px}
+#membersBar{padding:7px 14px;background:#f4faf8;font-size:12.5px;color:var(--muted);border-bottom:1px solid var(--line);display:none}
+#inviteGrpBtn{margin-left:auto;border:0;background:var(--coral);color:#fff;width:42px;height:42px;border-radius:50%;font-size:19px;cursor:pointer;display:none}
 #meBox{margin-left:auto;text-align:right;font-size:12.5px;color:var(--muted)}
 #meBox b{color:var(--ink);font-size:14px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#c9d6d3;vertical-align:middle}
@@ -83,13 +93,18 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
 <div id="app">
   <header>
     <div class="logo">🐱</div>
-    <div><h1>ChatKu</h1><div class="sub">Ngobrol seru, pribadi berdua 💬</div></div>
+    <div><h1>ChatKu</h1><div class="sub">Chat pribadi & grup 💬</div></div>
     <div id="meBox"><b id="myName">…</b><br><span class="dot" id="netDot"></span> <span id="netTxt">menyambung…</span></div>
   </header>
   <main>
     <section id="home">
+      <div id="tabs">
+        <button class="tab active" id="tabPribadi">💌 Chat Pribadi</button>
+        <button class="tab" id="tabGrup">👥 Chat Grup</button>
+      </div>
+      <div id="panePribadi">
       <div class="card">
-        <h2>🎟️ Undanganku</h2>
+        <h2>🎟️ Undangan chat pribadiku</h2>
         <p>Kirim link atau barcode ini ke temanmu. Begitu dibuka, dia langsung masuk dan hanya bisa ngobrol pribadi denganmu.</p>
         <div id="qrBox"></div>
         <div id="inviteLink">menyiapkan link…</div>
@@ -103,9 +118,22 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
         <h2>💌 Teman ngobrolku</h2>
         <div id="contacts"><div class="empty">Belum ada teman.<br>Bagikan undanganmu di atas, lalu tunggu dia masuk 😊</div></div>
       </div>
+      </div>
+      <div id="paneGrup" style="display:none">
+      <div class="card">
+        <h2>👥 Buat grup baru</h2>
+        <p>Buat grup, lalu bagikan link undangan grupnya. Siapa pun yang membuka link itu langsung masuk grup ini dan bisa ngobrol dengan semua anggota yang sedang online.</p>
+        <input id="groupNameIn" maxlength="40" placeholder="Nama grup, mis. Keluarga Seru">
+        <button class="btn coral" id="createGroupBtn">➕ Buat grup</button>
+      </div>
+      <div class="card">
+        <h2>🎉 Grupku</h2>
+        <div id="groups"><div class="empty">Belum ada grup.<br>Buat grup di atas, atau masuk lewat link undangan grup dari temanmu 😊</div></div>
+      </div>
+      </div>
       <div class="card">
         <h2>ℹ️ Cara kerjanya</h2>
-        <p class="note">Chat ini pribadi 1-lawan-1: orang yang masuk lewat undanganmu hanya terhubung denganmu, tidak melihat obrolanmu dengan orang lain. Pesan berjalan langsung antar perangkat (peer-to-peer); bila jaringan menghalangi, pesan diteruskan lewat relay publik dan tidak disimpan di server kami — jadi <b>kedua pihak harus sama-sama membuka aplikasi</b> agar pesan dan telpon tersambung. Riwayat tersimpan di perangkat masing-masing.</p>
+        <p class="note"><b>Chat Pribadi</b> bersifat 1-lawan-1: orang yang masuk lewat undangan pribadimu hanya terhubung denganmu, tidak melihat obrolanmu dengan orang lain. <b>Chat Grup</b>: yang masuk lewat link undangan grup langsung bergabung ke grup itu dan pesannya terlihat semua anggota grup. Tiap chat pribadi dan tiap grup punya link undangan + barcode sendiri. Pesan berjalan langsung antar perangkat (peer-to-peer); bila jaringan menghalangi, pesan diteruskan lewat relay publik dan tidak disimpan di server kami, serta tidak terenkripsi end-to-end — jadi <b>semua pihak harus sama-sama membuka aplikasi</b> agar pesan dan telpon tersambung, tidak ada notifikasi saat aplikasi tertutup, dan anggota grup yang offline tidak menerima pesan yang dikirim saat ia offline. Riwayat tersimpan di perangkat masing-masing.</p>
       </div>
     </section>
     <section id="chatView">
@@ -113,8 +141,10 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
         <button id="backBtn">←</button>
         <div class="avatar" id="chatAvatar">🐾</div>
         <div><div id="chatName">Teman</div><div id="chatStatus">menyambung…</div></div>
+        <button id="inviteGrpBtn" title="Undangan grup">🎟️</button>
         <button id="callBtn" title="Telpon suara">📞</button>
       </div>
+      <div id="membersBar"></div>
       <div id="msgs"></div>
       <div id="composer">
         <button class="iconbtn" id="attachBtn" title="Kirim foto / video">📎</button>
@@ -143,6 +173,21 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
     <h2 id="callTitle">Telpon</h2>
     <p id="callDesc"></p>
     <div class="callbtns" id="callBtns"></div>
+  </div>
+</div>
+<div class="overlay" id="groupInviteModal">
+  <div class="sheet">
+    <div class="big">👥🎟️</div>
+    <h2 id="groupInviteTitle">Undangan grup</h2>
+    <p>Kirim link atau barcode ini ke siapa saja. Begitu dibuka, dia langsung masuk grup ini.</p>
+    <div class="qrbox" id="groupQrBox"></div>
+    <div class="linkbox" id="groupInviteLink">menyiapkan link…</div>
+    <div class="btnrow" style="justify-content:center">
+      <button class="btn" id="copyGroupBtn">📋 Salin link</button>
+      <button class="btn coral" id="shareGroupBtn">📤 Bagikan</button>
+      <button class="btn ghost" id="dlGroupQrBtn">⬇️ Simpan QR</button>
+      <button class="btn ghost" id="closeGroupInviteBtn">Tutup</button>
+    </div>
   </div>
 </div>
 <audio id="remoteAudio" autoplay></audio>
@@ -176,19 +221,24 @@ if(!myId){myId="chatku-"+rand(14);localStorage.setItem("chatku_id",myId)}
 var myName=localStorage.getItem("chatku_name")||"";
 var params=new URLSearchParams(location.search);
 var inviteId=params.get("invite"), inviteFrom=params.get("from")||"";
+var inviteGroup=params.get("grup"), inviteGroupName=params.get("gname")||"";
 if(inviteId===myId)inviteId=null;
 
-function inviteUrl(){return location.origin+location.pathname+"?invite="+encodeURIComponent(myId)+(myName?"&from="+encodeURIComponent(myName):"")+(params.get("broker")?"&broker="+encodeURIComponent(params.get("broker")):"")+(params.get("mqtt")?"&mqtt="+encodeURIComponent(params.get("mqtt")):"")}
+function extraParams(){return (params.get("broker")?"&broker="+encodeURIComponent(params.get("broker")):"")+(params.get("mqtt")?"&mqtt="+encodeURIComponent(params.get("mqtt")):"")}
+function inviteUrl(){return location.origin+location.pathname+"?invite="+encodeURIComponent(myId)+(myName?"&from="+encodeURIComponent(myName):"")+extraParams()}
+function groupInviteUrl(gid){var g=groups[gid];return location.origin+location.pathname+"?grup="+encodeURIComponent(gid)+"&gname="+encodeURIComponent(g?g.name:"Grup")+(myName?"&from="+encodeURIComponent(myName):"")+extraParams()}
 
 /* ---------- data lokal ---------- */
 function load(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 var contacts=load("chatku_contacts",{});   // id -> {name,last}
 var history=load("chatku_history",{});     // id -> [msg]
-function persist(){save("chatku_contacts",contacts);save("chatku_history",history)}
+var groups=load("chatku_groups",{});       // gid -> {name,last}
+function persist(){save("chatku_contacts",contacts);save("chatku_history",history);save("chatku_groups",groups)}
 
 /* ---------- peer ---------- */
-var peer=null, conns={}, activePeer=null, peerReady=false, lastSeen={};
+var peer=null, conns={}, activePeer=null, activeGroup=null, peerReady=false, lastSeen={};
+var groupMembers={}, seenMids={};
 function isOnline(id){return !!((conns[id]&&conns[id].open)||(lastSeen[id]&&Date.now()-lastSeen[id]<30000))}
 function setNet(on,txt){$("netDot").className="dot"+(on?" on":"");$("netTxt").textContent=txt}
 function initPeer(){
@@ -198,6 +248,7 @@ function initPeer(){
   peer=new Peer(myId,opts);
   peer.on("open",function(){peerReady=true;setNet(true,"online");renderInvite();reconnectKnown();
     if(inviteId){addContact(inviteId,inviteFrom||"Teman");openChat(inviteId);connectTo(inviteId);}
+    else if(inviteGroup){joinGroup(inviteGroup,inviteGroupName||"Grup");switchTab("grup");openGroup(inviteGroup);}
   });
   peer.on("connection",function(c){wireConn(c)});
   peer.on("call",function(call){onIncomingCall(call)});
@@ -267,12 +318,12 @@ function onData(from,d){
 }
 function pushMsg(peerId,m,store){
   if(!history[peerId])history[peerId]=[];
-  var rec={dir:m.dir,kind:m.kind,text:m.text,name:m.name,mime:m.mime,ts:m.ts};
+  var rec={dir:m.dir,kind:m.kind,text:m.text,name:m.name,mime:m.mime,ts:m.ts,fromName:m.fromName||""};
   if(m.dataUrl&&m.dataUrl.length<1500000)rec.dataUrl=m.dataUrl;
   history[peerId].push(rec);
   if(history[peerId].length>300)history[peerId]=history[peerId].slice(-300);
   persist();
-  if(activePeer===peerId)appendMsgEl(m);
+  if(activePeer===peerId||(activeGroup&&peerId==="grup:"+activeGroup))appendMsgEl(m);
 }
 
 /* ---------- UI: undangan ---------- */
@@ -318,7 +369,8 @@ function renderContacts(){
 
 /* ---------- UI: chat ---------- */
 function openChat(id){
-  activePeer=id;
+  activePeer=id;activeGroup=null;
+  $("callBtn").style.display="";$("inviteGrpBtn").style.display="none";$("membersBar").style.display="none";
   $("home").style.display="none";$("chatView").style.display="flex";
   $("chatName").textContent=contacts[id]?contacts[id].name:"Teman";
   $("chatAvatar").textContent=faceFor(id);
@@ -326,7 +378,7 @@ function openChat(id){
   (history[id]||[]).forEach(function(m){appendMsgEl(m)});
   updateChatStatus();scrollMsgs();mqttPing(id);
 }
-$("backBtn").onclick=function(){activePeer=null;$("chatView").style.display="none";$("home").style.display="block";renderContacts()};
+$("backBtn").onclick=function(){activePeer=null;activeGroup=null;$("chatView").style.display="none";$("home").style.display="block";renderContacts();renderGroups()};
 function updateChatStatus(){
   if(!activePeer)return;
   var on=isOnline(activePeer);
@@ -337,7 +389,7 @@ function scrollMsgs(){var m=$("msgs");m.scrollTop=m.scrollHeight}
 function fmtTime(ts){var d=new Date(ts);return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
 function appendMsgEl(m){
   var div=document.createElement("div");div.className="msg "+m.dir;
-  var inner="";
+  var inner=m.fromName?'<div class="sender">'+esc(m.fromName)+'</div>':"";
   if(m.kind==="image"&&m.url)inner='<img src="'+m.url+'" alt="foto">';
   else if(m.kind==="video"&&m.url)inner='<video src="'+m.url+'" controls playsinline></video>';
   else if(m.kind==="audio"&&m.url)inner='🎤 <audio src="'+m.url+'" controls></audio>';
@@ -349,6 +401,7 @@ function appendMsgEl(m){
 function sysMsg(t){var d=document.createElement("div");d.className="sys";d.textContent=t;$("msgs").appendChild(d);scrollMsgs()}
 
 function sendPayload(payload,localMsg){
+  if(activeGroup){sendGroupPayload(payload,localMsg);return true}
   var target=activePeer,c=conns[target];
   pushMsg(target,localMsg,true);
   if(c&&c.open){c.send(payload);return true}
@@ -362,7 +415,7 @@ function sendPayload(payload,localMsg){
   return true;
 }
 function sendText(){
-  var t=$("textIn").value.trim();if(!t||!activePeer)return;
+  var t=$("textIn").value.trim();if(!t||(!activePeer&&!activeGroup))return;
   if(sendPayload({t:"msg",kind:"text",text:t,name:myName,ts:Date.now()},{dir:"me",kind:"text",text:t,ts:Date.now()})){$("textIn").value="";$("textIn").style.height="auto"}
 }
 $("sendBtn").onclick=sendText;
@@ -372,7 +425,7 @@ $("textIn").addEventListener("input",function(){this.style.height="auto";this.st
 /* foto / video */
 $("attachBtn").onclick=function(){$("fileIn").click()};
 $("fileIn").onchange=function(){
-  var f=this.files[0];this.value="";if(!f||!activePeer)return;
+  var f=this.files[0];this.value="";if(!f||(!activePeer&&!activeGroup))return;
   if(f.size>15*1024*1024){toast("Berkas terlalu besar, maksimal 15 MB 🙏");return}
   var kind=f.type.indexOf("video")===0?"video":"image";
   if(kind==="image")compressImage(f,function(blob,dataUrl){sendMedia(blob,dataUrl,"image","foto.jpg","image/jpeg")});
@@ -414,6 +467,133 @@ $("micBtn").onclick=function(){
     recorder.start();$("micBtn").classList.add("rec");$("micBtn").textContent="⏹";
     toast("Merekam… tap lagi untuk kirim 🎤");
   }).catch(function(){toast("Izin mikrofon ditolak. Aktifkan izin mic di browser ya 🙏")});
+};
+
+
+/* ---------- grup ---------- */
+function switchTab(which){
+  $("tabPribadi").className="tab"+(which==="pribadi"?" active":"");
+  $("tabGrup").className="tab"+(which==="grup"?" active":"");
+  $("panePribadi").style.display=which==="pribadi"?"block":"none";
+  $("paneGrup").style.display=which==="grup"?"block":"none";
+}
+$("tabPribadi").onclick=function(){switchTab("pribadi")};
+$("tabGrup").onclick=function(){switchTab("grup");renderGroups()};
+function joinGroup(gid,name){
+  if(!groups[gid])groups[gid]={name:name||"Grup",last:Date.now()};
+  else if(name)groups[gid].name=name;
+  groups[gid].last=Date.now();persist();renderGroups();mqttSubscribeGroup(gid);groupPing(gid);
+}
+$("createGroupBtn").onclick=function(){
+  var name=$("groupNameIn").value.trim();if(!name){toast("Tulis nama grupnya dulu ya 😊");return}
+  var gid="g"+rand(16);$("groupNameIn").value="";
+  joinGroup(gid,name);openGroup(gid);toast("Grup \""+name+"\" dibuat 🎉 Bagikan undangannya lewat tombol 🎟️ di atas");
+};
+function groupOnlineCount(gid){
+  var m=groupMembers[gid]||{},n=1;
+  Object.keys(m).forEach(function(id){if(id!==myId&&Date.now()-m[id].last<35000)n++});
+  return n;
+}
+function renderGroups(){
+  var box=$("groups");if(!box)return;
+  var ids=Object.keys(groups).sort(function(a,b){return groups[b].last-groups[a].last});
+  if(!ids.length){box.innerHTML='<div class="empty">Belum ada grup.<br>Buat grup di atas, atau masuk lewat link undangan grup dari temanmu 😊</div>';return}
+  box.innerHTML="";
+  ids.forEach(function(gid){
+    var div=document.createElement("div");div.className="contact";
+    div.innerHTML='<div class="avatar">👥</div><div><div class="nm">'+esc(groups[gid].name)+'</div><div class="st"><span class="dot on"></span> '+groupOnlineCount(gid)+' online sekarang</div></div><div class="go">Masuk ›</div>';
+    div.onclick=function(){openGroup(gid)};
+    box.appendChild(div);
+  });
+}
+function openGroup(gid){
+  activeGroup=gid;activePeer=null;
+  if(groups[gid])groups[gid].last=Date.now();persist();
+  $("home").style.display="none";$("chatView").style.display="flex";
+  $("chatName").textContent=groups[gid]?groups[gid].name:"Grup";
+  $("chatAvatar").textContent="👥";
+  $("callBtn").style.display="none";$("inviteGrpBtn").style.display="block";
+  $("membersBar").style.display="block";
+  $("msgs").innerHTML="";
+  (history["grup:"+gid]||[]).forEach(function(m){appendMsgEl(m)});
+  updateGroupStatus();scrollMsgs();groupPing(gid);
+}
+function updateGroupStatus(){
+  if(!activeGroup)return;
+  var m=groupMembers[activeGroup]||{},names=[myName+" (kamu)"];
+  Object.keys(m).forEach(function(id){if(id!==myId&&Date.now()-m[id].last<35000)names.push(m[id].name)});
+  $("chatStatus").innerHTML='<span class="dot on"></span> '+names.length+' online di grup';
+  $("membersBar").textContent="👥 Online: "+names.join(", ");
+  renderGroups();
+}
+function groupPing(gid){if(gid)mqttSendTopic("chatku/v1/grup-"+gid,{t:"gping",gid:gid,name:myName})}
+function sendGroupPayload(payload,localMsg){
+  var gid=activeGroup;localMsg.fromName=myName;
+  pushMsg("grup:"+gid,localMsg,true);
+  var mid=rand(12);seenMids[mid]=1;
+  if(payload.t==="media"&&payload.data){
+    var bytes=new Uint8Array(payload.data),bin="";
+    for(var i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+32768));
+    var b64=btoa(bin),CH=140000,total=Math.ceil(b64.length/CH);
+    for(var j=0;j<total;j++)mqttSendTopic("chatku/v1/grup-"+gid,{t:"gchunk",gid:gid,mid:mid,idx:j,total:total,part:b64.slice(j*CH,(j+1)*CH),kind:payload.kind,fname:payload.fname,mime:payload.mime,name:myName,ts:payload.ts});
+  }else{
+    mqttSendTopic("chatku/v1/grup-"+gid,{t:"gmsg",gid:gid,mid:mid,kind:payload.kind||"text",text:payload.text||"",name:myName,ts:payload.ts||Date.now()});
+  }
+}
+var gChunkBuf={};
+function onGroupData(from,d){
+  if(!d||!d.gid||!groups[d.gid])return;
+  if(!groupMembers[d.gid])groupMembers[d.gid]={};
+  groupMembers[d.gid][from]={name:d.name||"Anggota",last:Date.now()};
+  if(d.t==="gping"){updateGroupStatus();return}
+  if(d.mid&&seenMids[d.mid])return;
+  if(d.t==="gchunk"){
+    var key=from+":"+d.mid;
+    if(!gChunkBuf[key])gChunkBuf[key]={parts:new Array(d.total),got:0};
+    var buf=gChunkBuf[key];
+    if(!buf.parts[d.idx]){buf.parts[d.idx]=d.part;buf.got++}
+    if(buf.got<d.total)return;
+    var b64=buf.parts.join("");delete gChunkBuf[key];seenMids[d.mid]=1;
+    var m2={dir:"them",kind:d.kind,text:"",name:d.fname||"",mime:d.mime||"",ts:d.ts||Date.now(),fromName:d.name||"Anggota",url:"data:"+(d.mime||"application/octet-stream")+";base64,"+b64,dataUrl:"data:"+(d.mime||"application/octet-stream")+";base64,"+b64};
+    groups[d.gid].last=Date.now();
+    pushMsg("grup:"+d.gid,m2,true);
+    if(activeGroup!==d.gid)toast("👥 Pesan grup baru dari "+(d.name||"anggota"));
+    return;
+  }
+  if(d.t==="gmsg"){
+    seenMids[d.mid]=1;groups[d.gid].last=Date.now();
+    pushMsg("grup:"+d.gid,{dir:"them",kind:d.kind||"text",text:d.text||"",name:"",mime:"",ts:d.ts||Date.now(),fromName:d.name||"Anggota"},true);
+    if(activeGroup!==d.gid)toast("👥 Pesan grup baru dari "+(d.name||"anggota"));
+  }
+  updateGroupStatus();
+}
+/* undangan grup */
+var inviteGroupShown=null;
+function showGroupInvite(gid){
+  inviteGroupShown=gid;
+  var url=groupInviteUrl(gid);
+  $("groupInviteTitle").textContent="Undangan grup "+(groups[gid]?groups[gid].name:"");
+  $("groupInviteLink").textContent=url;
+  $("groupQrBox").innerHTML="";
+  new QRCode($("groupQrBox"),{text:url,width:220,height:220,correctLevel:QRCode.CorrectLevel.M});
+  $("groupInviteModal").style.display="flex";
+}
+$("inviteGrpBtn").onclick=function(){if(activeGroup)showGroupInvite(activeGroup)};
+$("closeGroupInviteBtn").onclick=function(){$("groupInviteModal").style.display="none"};
+$("copyGroupBtn").onclick=function(){
+  var url=groupInviteUrl(inviteGroupShown);
+  if(navigator.clipboard)navigator.clipboard.writeText(url).then(function(){toast("Link undangan grup disalin 📋")});
+  else toast(url);
+};
+$("shareGroupBtn").onclick=function(){
+  var url=groupInviteUrl(inviteGroupShown),txt="Hai! Gabung grup \""+(groups[inviteGroupShown]?groups[inviteGroupShown].name:"")+"\" di ChatKu ya 👥💬 Buka link ini:";
+  if(navigator.share)navigator.share({title:"ChatKu",text:txt,url:url}).catch(function(){});
+  else if(navigator.clipboard)navigator.clipboard.writeText(txt+" "+url).then(function(){toast("Teks undangan grup disalin, tempel di mana saja 📤")});
+};
+$("dlGroupQrBtn").onclick=function(){
+  var c=$("groupQrBox").querySelector("canvas"),img=$("groupQrBox").querySelector("img");
+  var a=document.createElement("a");a.download="qr-undangan-grup-chatku.png";
+  a.href=c?c.toDataURL("image/png"):(img?img.src:"");a.click();toast("QR grup disimpan ⬇️");
 };
 
 /* ---------- telpon suara ---------- */
@@ -495,30 +675,41 @@ function initMqtt(){
   mqttWs.onmessage=function(ev){
     var d=new Uint8Array(ev.data),type=d[0]>>4;
     if(type===2){ // CONNACK -> subscribe topik sendiri
-      var body=[0,1].concat(encStr("chatku/v1/"+myId),[0]);
-      mqttWs.send(mqttPacket(0x82,body));
       mqttReady=true;
-      mqttQueue.splice(0).forEach(function(q){mqttSend(q[0],q[1])});
+      mqttSubscribe("chatku/v1/"+myId);
+      Object.keys(groups).forEach(mqttSubscribeGroup);
+      mqttQueue.splice(0).forEach(function(q){mqttSendTopic(q[0],q[1])});
       Object.keys(contacts).forEach(mqttPing);
+      Object.keys(groups).forEach(groupPing);
       if(inviteId)mqttSend(inviteId,{t:"hello",name:myName});
     }else if(type===3){ // PUBLISH masuk
       var i=1,mul=1,len=0;
       while(true){var b=d[i++];len+=(b&127)*mul;mul*=128;if(!(b&128))break}
-      var tlen=(d[i]<<8)|d[i+1];i+=2+tlen;
+      var tlen=(d[i]<<8)|d[i+1];i+=2;
+      var topic=new TextDecoder().decode(d.slice(i,i+tlen));i+=tlen;
       var payload=new TextDecoder().decode(d.slice(i));
-      try{var obj=JSON.parse(payload);if(obj&&obj.from&&obj.from!==myId)onData(obj.from,obj)}catch(e){}
+      try{var obj=JSON.parse(payload);if(obj&&obj.from&&obj.from!==myId){if(topic.indexOf("chatku/v1/grup-")===0)onGroupData(obj.from,obj);else onData(obj.from,obj)}}catch(e){}
     }
   };
   mqttWs.onclose=function(){mqttReady=false;setTimeout(initMqtt,5000)};
   mqttWs.onerror=function(){try{mqttWs.close()}catch(e){}};
   setInterval(function(){if(mqttWs&&mqttWs.readyState===1)mqttWs.send(new Uint8Array([0xC0,0]))},45000);
 }
-function mqttSend(to,obj){
+var mqttSubId=10;
+function mqttSubscribe(topic){
+  if(!mqttReady||!mqttWs||mqttWs.readyState!==1)return;
+  mqttSubId++;
+  var body=[mqttSubId>>8,mqttSubId&255].concat(encStr(topic),[0]);
+  try{mqttWs.send(mqttPacket(0x82,body))}catch(e){}
+}
+function mqttSubscribeGroup(gid){mqttSubscribe("chatku/v1/grup-"+gid)}
+function mqttSendTopic(topic,obj){
   obj.from=myId;
-  if(!mqttReady){mqttQueue.push([to,obj]);return}
-  var body=encStr("chatku/v1/"+to).concat(Array.from(new TextEncoder().encode(JSON.stringify(obj))));
+  if(!mqttReady){mqttQueue.push([topic,obj]);return}
+  var body=encStr(topic).concat(Array.from(new TextEncoder().encode(JSON.stringify(obj))));
   try{mqttWs.send(mqttPacket(0x30,body))}catch(e){}
 }
+function mqttSend(to,obj){mqttSendTopic("chatku/v1/"+to,obj)}
 function mqttPing(id){if(id&&id!==myId)mqttSend(id,{t:"ping",name:myName})}
 function mqttSendPayload(to,payload){
   if(payload.t==="media"&&payload.data){
@@ -534,12 +725,15 @@ function mqttSendPayload(to,payload){
 
 /* ---------- mulai ---------- */
 function start(){
-  renderInvite();renderContacts();initPeer();initMqtt();
-  setInterval(function(){Object.keys(contacts).forEach(mqttPing)},12000);
+  if(inviteGroup)joinGroup(inviteGroup,inviteGroupName||"Grup");
+  renderInvite();renderContacts();renderGroups();initPeer();initMqtt();
+  if(inviteGroup)switchTab("grup");
+  setInterval(function(){Object.keys(contacts).forEach(mqttPing);Object.keys(groups).forEach(groupPing);updateGroupStatus()},12000);
 }
 if(myName){start()}
 else{
-  if(inviteId){$("nameTitle").textContent="Halo! 👋";$("nameDesc").textContent=(inviteFrom?inviteFrom:"Temanmu")+" mengundangmu ngobrol pribadi. Tulis namamu dulu ya."}
+  if(inviteGroup){$("nameTitle").textContent="Halo! 👋";$("nameDesc").textContent=(inviteFrom?inviteFrom:"Temanmu")+" mengundangmu masuk grup \""+(inviteGroupName||"")+"\". Tulis namamu dulu ya."}
+  else if(inviteId){$("nameTitle").textContent="Halo! 👋";$("nameDesc").textContent=(inviteFrom?inviteFrom:"Temanmu")+" mengundangmu ngobrol pribadi. Tulis namamu dulu ya."}
   $("nameModal").style.display="flex";
   $("nameOk").onclick=function(){
     var v=$("nameIn").value.trim();if(!v){toast("Tulis namamu dulu ya 😊");return}
@@ -548,7 +742,7 @@ else{
   };
   $("nameIn").addEventListener("keydown",function(e){if(e.key==="Enter")$("nameOk").click()});
 }
-window.__chatku={get id(){return myId},inviteUrl:inviteUrl,get conns(){return conns},get contacts(){return contacts}};
+window.__chatku={get id(){return myId},inviteUrl:inviteUrl,groupInviteUrl:groupInviteUrl,get conns(){return conns},get contacts(){return contacts},get groups(){return groups}};
 })();
 </script>
 </body>
