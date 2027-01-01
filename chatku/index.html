@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8">
+<meta charset="UTF-8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ChatKu — Chat Pribadi & Grup</title>
 <meta name="description" content="Aplikasi chat pribadi dan grup: teks, foto, video, pesan suara, dan telpon. Masuk lewat link undangan, langsung ngobrol.">
@@ -132,7 +132,7 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
         <div id="groups"><div class="empty">Belum ada grup 😊</div></div>
       </div>
       </div>
-      <p class="note" style="text-align:center">Semua pihak harus sama-sama membuka aplikasi agar pesan tersambung.</p>
+      <p class="note" style="text-align:center">Semua pihak harus sama-sama membuka aplikasi agar pesan tersambung.<br><span id="relayTxt">relay: menyambung…</span> · <span id="verTxt"></span></p>
     </section>
     <section id="chatView">
       <div id="chatHead">
@@ -207,6 +207,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 <script>
 (function(){
 "use strict";
+var APP_VERSION="v2027.01.01-2";
 var $=function(id){return document.getElementById(id)};
 function toast(t){var e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(function(){e.classList.remove("show")},2600)}
 function showNotice(t){var e=$("notice");e.textContent=t;e.style.display="block"}
@@ -305,8 +306,8 @@ var chunkBuf={};
 function onData(from,d){
   if(!d||typeof d!=="object")return;
   lastSeen[from]=Date.now();
-  if(d.t==="hello"){addContact(from,d.name);mqttSend(from,{t:"pong",name:myName});updateChatStatus();renderContacts();return}
-  if(d.t==="ping"){mqttSend(from,{t:"pong",name:myName});addContact(from,d.name);return}
+  if(d.t==="hello"){addContact(from,d.name);mqttSend(from,{t:"pong",name:myName});publishMailbox(from);updateChatStatus();renderContacts();return}
+  if(d.t==="ping"){mqttSend(from,{t:"pong",name:myName});addContact(from,d.name);publishMailbox(from);return}
   if(d.t==="pong"){addContact(from,d.name);updateChatStatus();renderContacts();return}
   if(d.t==="chunk"){
     var key=from+":"+d.cid;
@@ -554,7 +555,8 @@ setInterval(function(){
   });
   if(changed)save("chatku_outbox",outbox);
   outbox.slice().forEach(function(e){deliverEntry(e)});
-},25000);
+  if(inviteId&&!isOnline(inviteId))mqttSend(inviteId,{t:"hello",name:myName});
+},10000);
 function sendText(){
   var t=$("textIn").value.trim();if(!t||(!activePeer&&!activeGroup))return;
   if(sendPayload({t:"msg",kind:"text",text:t,name:myName,ts:Date.now()},{dir:"me",kind:"text",text:t,ts:Date.now()})){$("textIn").value="";$("textIn").style.height="auto"}
@@ -837,69 +839,98 @@ function onIncomingCall(call){
 }
 
 
-/* ---------- relay MQTT (cadangan bila P2P terhalang) ---------- */
-var mqttWs=null,mqttReady=false,mqttQueue=[];
-function mqttUrl(){return params.get("mqtt")||"wss://broker.emqx.io:8084/mqtt"}
+/* ---------- relay MQTT multi-broker (cadangan bila P2P terhalang) ---------- */
+var mqttConns=[],mqttReady=false,mqttQueue=[],mqttSeen={};
+function mqttUrls(){
+  if(params.get("mqtt"))return[params.get("mqtt")];
+  return["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081/mqtt"];
+}
+function relayStatus(){
+  var n=mqttConns.filter(function(c){return c.ready}).length;
+  mqttReady=n>0;
+  var el=$("relayTxt");if(el)el.textContent=mqttReady?("relay: tersambung ("+n+")"):"relay: tidak tersambung, mencoba lagi…";
+}
 function encLen(n){var o=[];do{var b=n%128;n=Math.floor(n/128);if(n>0)b|=128;o.push(b)}while(n>0);return o}
 function encStr(s){var e=new TextEncoder().encode(s);return [e.length>>8,e.length&255].concat(Array.from(e))}
 function mqttPacket(type,body){return new Uint8Array([type].concat(encLen(body.length),body))}
-function initMqtt(){
-  try{mqttWs=new WebSocket(mqttUrl(),"mqtt")}catch(e){return}
-  mqttWs.binaryType="arraybuffer";
-  mqttWs.onopen=function(){
-    var vh=encStr("MQTT").concat([4,2,0,60]);
-    var pl=encStr("chatku-"+rand(10));
-    mqttWs.send(mqttPacket(0x10,vh.concat(pl)));
-  };
-  mqttWs.onmessage=function(ev){
-    var d=new Uint8Array(ev.data),type=d[0]>>4;
-    if(type===2){ // CONNACK -> subscribe topik sendiri
-      mqttReady=true;
-      mqttSubscribe("chatku/v1/"+myId);
-      mqttSubscribe("chatku/v2/inbox/"+myId+"/+");
-      mqttSubscribe("chatku/v2/ack/"+myId+"/+");
-      aliases.forEach(function(a){mqttSubscribe("chatku/v1/"+a);mqttSubscribe("chatku/v2/inbox/"+a+"/+")});
-      Object.keys(groups).forEach(function(gid){mqttSubscribeGroup(gid);mqttSubscribe("chatku/v2/grupbox/"+gid+"/+")});
-      mqttQueue.splice(0).forEach(function(q){mqttSendTopic(q[0],q[1],q[2])});
-      var tos={};outbox.forEach(function(e){tos[e.to]=1;updateMsgStatus(e.mid,"terkirim")});
-      Object.keys(tos).forEach(publishMailbox);
-      Object.keys(goutbox).forEach(publishGroupBox);
-      Object.keys(contacts).forEach(mqttPing);
-      Object.keys(groups).forEach(groupPing);
-      if(inviteId)mqttSend(inviteId,{t:"hello",name:myName});
-    }else if(type===3){ // PUBLISH masuk
-      var i=1,mul=1,len=0;
-      while(true){var b=d[i++];len+=(b&127)*mul;mul*=128;if(!(b&128))break}
-      var tlen=(d[i]<<8)|d[i+1];i+=2;
-      var topic=new TextDecoder().decode(d.slice(i,i+tlen));i+=tlen;
-      var payload=new TextDecoder().decode(d.slice(i));
-      if(!payload)return;
-      try{var obj=JSON.parse(payload);if(obj&&obj.from&&obj.from!==myId){
-        if(topic.indexOf("chatku/v2/inbox/")===0)onMailbox(obj.from,obj);
-        else if(topic.indexOf("chatku/v2/ack/")===0)handleAck(obj.mids||[]);
-        else if(topic.indexOf("chatku/v2/grupbox/")===0)onGroupBox(obj.from,obj);
-        else if(topic.indexOf("chatku/v1/grup-")===0)onGroupData(obj.from,obj);
-        else onData(obj.from,obj);
-      }}catch(e){}
-    }
-  };
-  mqttWs.onclose=function(){mqttReady=false;setTimeout(initMqtt,5000)};
-  mqttWs.onerror=function(){try{mqttWs.close()}catch(e){}};
-  setInterval(function(){if(mqttWs&&mqttWs.readyState===1)mqttWs.send(new Uint8Array([0xC0,0]))},45000);
+var mqttSubId=10,mqttPubId=100;
+function mqttSubscribeConn(conn,topic){
+  if(!conn.ready||conn.ws.readyState!==1)return;
+  mqttSubId++;if(mqttSubId>60000)mqttSubId=11;
+  var body=[mqttSubId>>8,mqttSubId&255].concat(encStr(topic),[1]);
+  try{conn.ws.send(mqttPacket(0x82,body))}catch(e){}
 }
-var mqttSubId=10;
-function mqttSubscribe(topic){
-  if(!mqttReady||!mqttWs||mqttWs.readyState!==1)return;
-  mqttSubId++;
-  var body=[mqttSubId>>8,mqttSubId&255].concat(encStr(topic),[0]);
-  try{mqttWs.send(mqttPacket(0x82,body))}catch(e){}
-}
+function mqttSubscribe(topic){mqttConns.forEach(function(c){mqttSubscribeConn(c,topic)})}
 function mqttSubscribeGroup(gid){mqttSubscribe("chatku/v1/grup-"+gid)}
+function mqttOnReady(conn){
+  relayStatus();
+  mqttSubscribeConn(conn,"chatku/v1/"+myId);
+  mqttSubscribeConn(conn,"chatku/v2/inbox/"+myId+"/+");
+  mqttSubscribeConn(conn,"chatku/v2/ack/"+myId+"/+");
+  aliases.forEach(function(a){mqttSubscribeConn(conn,"chatku/v1/"+a);mqttSubscribeConn(conn,"chatku/v2/inbox/"+a+"/+")});
+  Object.keys(groups).forEach(function(gid){mqttSubscribeConn(conn,"chatku/v1/grup-"+gid);mqttSubscribeConn(conn,"chatku/v2/grupbox/"+gid+"/+")});
+  mqttQueue.splice(0).forEach(function(q){mqttSendTopic(q[0],q[1],q[2])});
+  var tos={};outbox.forEach(function(e){tos[e.to]=1;updateMsgStatus(e.mid,"terkirim")});
+  Object.keys(tos).forEach(publishMailbox);
+  Object.keys(goutbox).forEach(publishGroupBox);
+  Object.keys(contacts).forEach(mqttPing);
+  Object.keys(groups).forEach(groupPing);
+  if(inviteId)mqttSend(inviteId,{t:"hello",name:myName});
+}
+function initMqttConn(url){
+  var conn={url:url,ready:false,ws:null};
+  mqttConns.push(conn);
+  function connect(){
+    var ws;try{ws=new WebSocket(url,"mqtt")}catch(e){setTimeout(connect,5000);return}
+    conn.ws=ws;ws.binaryType="arraybuffer";
+    ws.onopen=function(){
+      var vh=encStr("MQTT").concat([4,2,0,60]);
+      var pl=encStr("chatku-"+rand(10));
+      try{ws.send(mqttPacket(0x10,vh.concat(pl)))}catch(e){}
+    };
+    ws.onmessage=function(ev){
+      var d=new Uint8Array(ev.data),type=d[0]>>4;
+      if(type===2){ // CONNACK
+        if(d.length>=4&&d[3]!==0){try{ws.close()}catch(e){}return}
+        conn.ready=true;mqttOnReady(conn);
+      }else if(type===3){ // PUBLISH masuk
+        var i=1,mul=1,len=0;
+        while(true){var b=d[i++];len+=(b&127)*mul;mul*=128;if(!(b&128))break}
+        var qos=(d[0]>>1)&3;
+        var tlen=(d[i]<<8)|d[i+1];i+=2;
+        var topic=new TextDecoder().decode(d.slice(i,i+tlen));i+=tlen;
+        if(qos>0){var pid=(d[i]<<8)|d[i+1];i+=2;try{ws.send(mqttPacket(0x40,[pid>>8,pid&255]))}catch(e){}}
+        var payload=new TextDecoder().decode(d.slice(i));
+        if(!payload)return;
+        var key=topic+"|"+payload;
+        var now=Date.now();
+        if(mqttSeen[key]&&now-mqttSeen[key]<15000)return;
+        mqttSeen[key]=now;
+        try{var obj=JSON.parse(payload);if(obj&&obj.from&&obj.from!==myId){
+          if(topic.indexOf("chatku/v2/inbox/")===0)onMailbox(obj.from,obj);
+          else if(topic.indexOf("chatku/v2/ack/")===0)handleAck(obj.mids||[]);
+          else if(topic.indexOf("chatku/v2/grupbox/")===0)onGroupBox(obj.from,obj);
+          else if(topic.indexOf("chatku/v1/grup-")===0)onGroupData(obj.from,obj);
+          else onData(obj.from,obj);
+        }}catch(e){}
+      }
+    };
+    ws.onclose=function(){conn.ready=false;relayStatus();setTimeout(connect,5000)};
+    ws.onerror=function(){try{ws.close()}catch(e){}};
+  }
+  connect();
+  setInterval(function(){if(conn.ws&&conn.ws.readyState===1&&conn.ready)try{conn.ws.send(new Uint8Array([0xC0,0]))}catch(e){}},45000);
+}
+function initMqtt(){mqttUrls().forEach(initMqttConn);relayStatus()}
 function mqttSendTopic(topic,obj,retained){
   if(obj)obj.from=myId;
-  if(!mqttReady){mqttQueue.push([topic,obj,retained]);return}
-  var body=encStr(topic).concat(obj?Array.from(new TextEncoder().encode(JSON.stringify(obj))):[]);
-  try{mqttWs.send(mqttPacket(retained?0x31:0x30,body))}catch(e){}
+  var ready=mqttConns.filter(function(c){return c.ready&&c.ws.readyState===1});
+  if(!ready.length){mqttQueue.push([topic,obj,retained]);return}
+  ready.forEach(function(conn){
+    mqttPubId++;if(mqttPubId>60000)mqttPubId=101;
+    var body=encStr(topic).concat([mqttPubId>>8,mqttPubId&255],obj?Array.from(new TextEncoder().encode(JSON.stringify(obj))):[]);
+    try{conn.ws.send(mqttPacket(retained?0x33:0x32,body))}catch(e){}
+  });
 }
 function mqttSend(to,obj){mqttSendTopic("chatku/v1/"+to,obj)}
 function mqttPing(id){if(id&&id!==myId)mqttSend(id,{t:"ping",name:myName})}
@@ -917,6 +948,7 @@ function mqttSendPayload(to,payload){
 
 /* ---------- mulai ---------- */
 function start(){
+  var vt=$("verTxt");if(vt)vt.textContent=APP_VERSION;
   var alreadyGroup=!!(inviteGroup&&groups[inviteGroup]);
   if(inviteGroup)joinGroup(inviteGroup,inviteGroupName||"Grup");
   renderInvite();renderContacts();renderGroups();initPeer();initMqtt();
