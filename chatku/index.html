@@ -210,7 +210,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 <script>
 (function(){
 "use strict";
-var APP_VERSION="v2027.01.01-5";
+var APP_VERSION="v2027.01.01-6";
 var $=function(id){return document.getElementById(id)};
 function toast(t){var e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(function(){e.classList.remove("show")},2600)}
 function showNotice(t){var e=$("notice");e.textContent=t;e.style.display="block"}
@@ -784,39 +784,64 @@ $("dlGroupQrBtn").onclick=function(){
 };
 
 /* ---------- telpon suara (sinyal lewat kotak surat HTTPS) ---------- */
-var currentCall=null,localStream=null,callTimer=null,callStart=0;
+var currentCall=null,localStream=null,callTimer=null,callStart=0,micDenied=false;
+/* Mikrofon ditolak/tidak ada TIDAK membatalkan panggilan: lanjut dengar-saja. */
+function getMic(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return Promise.resolve(null);
+  return navigator.mediaDevices.getUserMedia({audio:true}).catch(function(){return null});
+}
+/* Track senyap pengganti mikrofon: negosiasi tetap normal, tapi tak ada suara terkirim.
+   (recvonly murni membuat ICE pihak lawan tidak mulai di sebagian browser.) */
+var silentCtx=null;
+function silentStream(){
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+    silentCtx=new AC();
+    var dst=silentCtx.createMediaStreamDestination();
+    var osc=silentCtx.createOscillator(),g=silentCtx.createGain();
+    g.gain.value=0;osc.connect(g);g.connect(dst);osc.start();
+    return dst.stream;
+  }catch(e){return null}
+}
+function attachLocal(pc,stream){
+  if(!stream){micDenied=true;stream=silentStream()}
+  if(stream){localStream=stream;stream.getTracks().forEach(function(t){pc.addTrack(t,stream)})}
+  else{try{pc.addTransceiver("audio",{direction:"recvonly"})}catch(e){}}
+}
 var rtc=null,rtcCallId=null,rtcPeerId=null,rtcRole=null,seenCallSig={},pendingOffer=null,callTimeout=null;
 function showCall(title,desc,buttons){
   $("callTitle").textContent=title;$("callDesc").textContent=desc;
   var box=$("callBtns");box.innerHTML="";
   buttons.forEach(function(b){
-    var btn=document.createElement("button");btn.textContent=b.icon;btn.style.background=b.color;btn.title=b.label;btn.onclick=b.fn;box.appendChild(btn);
+    var btn=document.createElement("button");btn.textContent=b.icon;btn.style.background=b.color;btn.title=b.label;btn.onclick=b.fn;if(b.disabled){btn.disabled=true;btn.style.opacity="0.45";btn.style.cursor="default"}box.appendChild(btn);
   });
   $("callModal").style.display="flex";
 }
 function hideCall(){$("callModal").style.display="none";clearInterval(callTimer)}
-function stopLocalStream(){if(localStream){localStream.getTracks().forEach(function(t){t.stop()});localStream=null}}
+function stopLocalStream(){if(localStream){localStream.getTracks().forEach(function(t){t.stop()});localStream=null}if(silentCtx){try{silentCtx.close()}catch(e){}silentCtx=null}}
 function endCallUI(msg,notify){
   if(notify&&rtcPeerId&&rtcCallId&&typeof sbSignal==="function")sbSignal(rtcPeerId,{kind:"end",callId:rtcCallId});
   if(rtc){try{rtc.close()}catch(e){}rtc=null}
   if(currentCall){try{currentCall.close()}catch(e){}currentCall=null}
-  rtcCallId=null;rtcPeerId=null;rtcRole=null;pendingOffer=null;callStart=0;
+  rtcCallId=null;rtcPeerId=null;rtcRole=null;pendingOffer=null;callStart=0;micDenied=false;
   if(callTimeout){clearTimeout(callTimeout);callTimeout=null}
   stopLocalStream();hideCall();if(msg)toast(msg);
+}
+function callDescText(){
+  var s=callStart?Math.floor((Date.now()-callStart)/1000):0;
+  return "Tersambung 📞 "+("0"+Math.floor(s/60)).slice(-2)+":"+("0"+(s%60)).slice(-2)+(micDenied?" · mikrofon mati, mode dengar saja":"");
 }
 function connectedUI(peerId){
   if(callStart)return;
   callStart=Date.now();
   var nm=contacts[peerId]?contacts[peerId].name:"Teman";
-  showCall(nm,"Tersambung 📞 00:00",[
-    {icon:"🔇",color:"#7a8b89",label:"Bisu / bunyi",fn:function(){if(localStream)localStream.getAudioTracks().forEach(function(t){t.enabled=!t.enabled});toast("Mikrofon "+(localStream&&localStream.getAudioTracks()[0].enabled?"menyala":"bisu"))}},
+  showCall(nm,callDescText(),[
+    {icon:"🔇",color:"#7a8b89",label:micDenied?"Mikrofon mati, mode dengar saja":"Bisu / bunyi",disabled:micDenied,fn:function(){if(localStream)localStream.getAudioTracks().forEach(function(t){t.enabled=!t.enabled});toast("Mikrofon "+(localStream&&localStream.getAudioTracks()[0]&&localStream.getAudioTracks()[0].enabled?"menyala":"bisu"))}},
     {icon:"📵",color:"#ff7a66",label:"Akhiri",fn:function(){endCallUI("Telpon diakhiri",true)}}
   ]);
+  if(micDenied)toast("Mikrofon mati, mode dengar saja 🙏");
   clearInterval(callTimer);
-  callTimer=setInterval(function(){
-    var s=Math.floor((Date.now()-callStart)/1000);
-    $("callDesc").textContent="Tersambung 📞 "+("0"+Math.floor(s/60)).slice(-2)+":"+("0"+(s%60)).slice(-2);
-  },1000);
+  callTimer=setInterval(function(){$("callDesc").textContent=callDescText()},1000);
 }
 function newRtc(peerId){
   var pc=new RTCPeerConnection({iceServers:[
@@ -844,33 +869,33 @@ function waitIce(pc){
 }
 $("callBtn").onclick=function(){
   if(!activePeer)return;
-  if(!navigator.mediaDevices||!window.RTCPeerConnection){toast("Browser tidak mendukung telpon 🙏");return}
+  if(!window.RTCPeerConnection){toast("Browser tidak mendukung telpon 🙏");return}
   var target=activePeer,nm=contacts[target]?contacts[target].name:"Teman";
-  rtcPeerId=target;rtcRole="caller";rtcCallId="c"+Date.now().toString(36)+rand(6);
+  rtcPeerId=target;rtcRole="caller";rtcCallId="c"+Date.now().toString(36)+rand(6);micDenied=false;
   showCall(nm,"Memanggil… 📞",[{icon:"📵",color:"#ff7a66",label:"Batal",fn:function(){endCallUI("Panggilan dibatalkan",true)}}]);
-  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
-    localStream=stream;rtc=newRtc(target);
-    stream.getTracks().forEach(function(t){rtc.addTrack(t,stream)});
+  getMic().then(function(stream){
+    rtc=newRtc(target);attachLocal(rtc,stream);
+    if(micDenied)$("callDesc").textContent="Memanggil… 📞 mikrofon mati, mode dengar saja";
     return rtc.createOffer();
   }).then(function(offer){return rtc.setLocalDescription(offer)}).then(function(){return waitIce(rtc)}).then(function(){
     if(!rtc)return;
     sbSignal(target,{kind:"offer",callId:rtcCallId,sdp:rtc.localDescription.sdp});
     callTimeout=setTimeout(function(){if(rtc&&!callStart)endCallUI("Tidak diangkat 🙏",true)},45000);
-  }).catch(function(){endCallUI("Izin mikrofon ditolak, telpon dibatalkan 🙏",false)});
+  }).catch(function(){endCallUI("Telpon gagal tersambung 🙏",false)});
 };
 function acceptOffer(from,sig){
   var nm=contacts[from]?contacts[from].name:"Teman";
-  rtcPeerId=from;rtcRole="callee";rtcCallId=sig.callId;
+  rtcPeerId=from;rtcRole="callee";rtcCallId=sig.callId;micDenied=false;
   showCall(nm,"Menyambungkan… 📞",[{icon:"📵",color:"#ff7a66",label:"Batal",fn:function(){endCallUI("Telpon dibatalkan",true)}}]);
-  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
-    localStream=stream;rtc=newRtc(from);
-    stream.getTracks().forEach(function(t){rtc.addTrack(t,stream)});
+  getMic().then(function(stream){
+    rtc=newRtc(from);attachLocal(rtc,stream);
+    if(micDenied)$("callDesc").textContent="Menyambungkan… 📞 mikrofon mati, mode dengar saja";
     return rtc.setRemoteDescription({type:"offer",sdp:sig.sdp});
   }).then(function(){return rtc.createAnswer()}).then(function(ans){return rtc.setLocalDescription(ans)}).then(function(){return waitIce(rtc)}).then(function(){
     if(!rtc)return;
     sbSignal(from,{kind:"answer",callId:rtcCallId,sdp:rtc.localDescription.sdp});
     callTimeout=setTimeout(function(){if(rtc&&!callStart)endCallUI("Telpon gagal tersambung 🙏",true)},30000);
-  }).catch(function(){endCallUI("Izin mikrofon ditolak 🙏",true)});
+  }).catch(function(){endCallUI("Telpon gagal tersambung 🙏",true)});
 }
 function onCallSignal(from,sig){
   if(!sig||!sig.id||seenCallSig[sig.id])return;
@@ -904,9 +929,12 @@ function onIncomingCall(call){
   addContact(from,nm);
   showCall(nm,"Telpon masuk… 📞",[
     {icon:"📞",color:"#2ec46b",label:"Terima",fn:function(){
-      navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
-        localStream=stream;call.answer(stream);wireCall(call,from);
-      }).catch(function(){try{call.close()}catch(e){}hideCall();toast("Izin mikrofon ditolak 🙏")});
+      micDenied=false;
+      getMic().then(function(stream){
+        if(!stream){micDenied=true;stream=silentStream()}
+        if(stream){localStream=stream;call.answer(stream)}else call.answer();
+        wireCall(call,from);
+      });
     }},
     {icon:"📵",color:"#ff7a66",label:"Tolak",fn:function(){try{call.close()}catch(e){}hideCall();toast("Telpon ditolak")}}
   ]);
@@ -1086,7 +1114,7 @@ else{
   };
   $("nameIn").addEventListener("keydown",function(e){if(e.key==="Enter")$("nameOk").click()});
 }
-window.__chatku={get id(){return myId},inviteUrl:inviteUrl,groupInviteUrl:groupInviteUrl,get conns(){return conns},get contacts(){return contacts},get groups(){return groups}};
+window.__chatku={get id(){return myId},inviteUrl:inviteUrl,groupInviteUrl:groupInviteUrl,get conns(){return conns},get contacts(){return contacts},get groups(){return groups},get rtc(){return rtc},get micDenied(){return micDenied}};
 })();
 </script>
 </body>
