@@ -602,6 +602,12 @@
     <main class="app">
       <!-- ===== TAP ===== -->
       <section class="panel on" id="panel-tap">
+
+        <div class="card" id="fixNotice" style="margin:0 0 12px;border-color:rgba(245,185,33,.55)">
+          <div style="font-weight:800;font-size:15px;margin-bottom:6px">Perbaikan game &amp; penyesuaian saldo</div>
+          <div style="color:var(--muted);font-size:13px;line-height:1.55">Kami menemukan celah di Bongkar Brankas dan waktu staking yang membuat koin bertambah jauh lebih cepat dari aturan. Keduanya sudah diperbaiki: semua digit brankas rahasia dengan satu tebakan saja (sekali salah ronde reset dan tiket dibayar lagi; 1 iklan sponsor membuka 1 digit), dan staking berjalan sesuai waktu nyata. Saldo yang berasal dari celah itu disesuaikan; saldo dari merge, misi, iklan, dan undangan teman tetap milikmu. Terima kasih sudah bermain.</div>
+          <button class="btn ghost" id="fixNoticeClose" style="margin-top:10px">Mengerti</button>
+        </div>
         <div class="top">
           <div class="avatar" id="playerAvatar" aria-hidden="true">R</div>
           <div class="who">
@@ -628,11 +634,6 @@
           <div class="stat"><div class="k">Merge berhasil</div><div class="v" id="statTaps">0</div></div>
         </div>
 
-        <div class="card" id="fixNotice" style="margin:0 0 12px;border-color:rgba(245,185,33,.55)">
-          <div style="font-weight:800;font-size:15px;margin-bottom:6px">Perbaikan game &amp; penyesuaian saldo</div>
-          <div style="color:var(--muted);font-size:13px;line-height:1.55">Kami menemukan celah di Bongkar Brankas dan waktu staking yang membuat koin bertambah jauh lebih cepat dari aturan. Keduanya sudah diperbaiki: dua digit terakhir brankas tetap rahasia dengan satu tebakan saja (sekali salah ronde reset dan tiket dibayar lagi), dan staking berjalan sesuai waktu nyata. Saldo yang berasal dari celah itu disesuaikan; saldo dari merge, misi, iklan, dan undangan teman tetap milikmu. Terima kasih sudah bermain.</div>
-          <button class="btn ghost" id="fixNoticeClose" style="margin-top:10px">Mengerti</button>
-        </div>
 
         <div class="balance" id="balanceBox" style="cursor:pointer" title="Lihat riwayat koin">
           <div class="label">Saldo RealHumanCoin</div>
@@ -870,7 +871,7 @@
           <button class="game-pick" data-game="safe">
             <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="4"/><path d="M12 8v2M12 14v2M8 12h2M14 12h2"/></svg></span>
             <b>Bongkar Brankas</b>
-            <small>Kode 8 digit: 6 digit terbuka satu per satu, 2 digit terakhir tetap rahasia. Satu tebakan saja — sekali salah, ronde reset dan tiket dibayar lagi dari awal.</small>
+            <small>Kode 8 digit semuanya rahasia. Tonton 1 iklan sponsor untuk membuka 1 digit. Satu tebakan saja — sekali salah, ronde reset dan tiket dibayar lagi dari awal.</small>
             <span class="max" id="safePickJackpot">Jackpot 1.000</span>
           </button>
         </div>
@@ -934,7 +935,7 @@
             <div class="v"><span class="coin-mini" aria-hidden="true"></span><span id="safeJackpot">1.000</span></div>
           </div>
           <div class="safe-code" id="safeCode"></div>
-          <div class="game-feedback" id="safeFeedback">Beli tiket 25 koin untuk ikut ronde ini. Enam digit terbuka satu per satu tiap 4 detik, dua digit terakhir tetap rahasia. Satu tebakan saja — sekali salah, ronde reset dan tiket dibayar lagi dari awal.</div>
+          <div class="game-feedback" id="safeFeedback">Beli tiket 25 koin untuk ikut ronde ini. Semua 8 digit rahasia — tonton 1 iklan sponsor untuk membuka 1 digit. Satu tebakan saja — sekali salah, ronde reset dan tiket dibayar lagi dari awal.</div>
           <div class="safe-input-row">
             <input id="safeInput" type="text" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="8 digit kode" aria-label="Kode brankas 8 digit" disabled>
             <button class="btn" id="safeSubmit" disabled>Bongkar</button>
@@ -942,6 +943,7 @@
           <div class="game-actions">
             <button class="btn purple" id="safeStart">Beli tiket · 25 koin</button>
             <button class="btn ghost" id="safeFreeBtn">Tiket gratis · iklan</button>
+            <button class="btn ghost" id="safeRevealBtn" disabled>Tonton iklan sponsor · buka 1 digit</button>
           </div>
         </div>
 
@@ -1345,7 +1347,7 @@
         perTap: 10, energy: 100, energyMax: 100,
         multitapLvl: 0, energyLvl: 0, refillsLeft: 3,
         claimed: {}, dailyClaimed: false, dailyDoubleUsed: false,
-        adsLeft: 15, turboAdsLeft: 5, energyAdsLeft: 10, chestAdsLeft: 5, goldenAdsLeft: 3,
+        adsLeft: 15, turboAdsLeft: 5, energyAdsLeft: 3, chestAdsLeft: 5, goldenAdsLeft: 3, gameAdsLeft: 5, safeFreeLeft: 3, goldenChestLeft: 3,
         turboUntil: 0, turboWasActive: false, goldenNext: false,
         adUpgradeUsed: {}, leagueBonusUsed: {}, refDouble: false,
         combo: 0, comboTimer: 0, sound: true,
@@ -1603,7 +1605,7 @@
       /* ---------- render ---------- */
       function render() {
         var todayKey = new Date().toDateString();
-        if (S.adDay !== todayKey) { S.adDay = todayKey; S.adsLeft = 15; S.turboAdsLeft = 5; S.energyAdsLeft = 10; S.chestAdsLeft = 5; S.goldenAdsLeft = 3; }
+        if (S.adDay !== todayKey) { S.adDay = todayKey; S.adsLeft = 15; S.turboAdsLeft = 5; S.energyAdsLeft = 3; S.chestAdsLeft = 5; S.goldenAdsLeft = 3; S.gameAdsLeft = 5; S.safeFreeLeft = 3; S.goldenChestLeft = 3; }
         renderTx();
         var lg = league();
         $("leagueName").textContent = "Liga " + lg.cur.name;
@@ -2177,7 +2179,8 @@
       var CHEST_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2H3z"/><path d="M3 11v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8"/><path d="M10 11h4v4h-4z"/></svg>';
       function spawnGoldenChest() {
         if (document.querySelector(".golden-chest")) return;
-        var amount = 75 + league().idx * 25;
+        if ((S.goldenChestLeft||0) < 1) return;
+        var amount = 75;
         var b = document.createElement("button");
         b.className = "golden-chest";
         b.setAttribute("aria-label", "Peti emas — tonton iklan untuk membuka, hadiah " + fmt(amount) + " koin");
@@ -2318,7 +2321,7 @@
           claimLabel: "Isi energi penuh",
           onReward: function () {
             S.energyAdsLeft--;
-            S.energy = S.energyMax;
+            S.energy = Math.min(S.energyMax, S.energy + 20);
             chime();
             toast("Energi penuh. Sisa isi via iklan: " + S.energyAdsLeft + "× hari ini.");
             render();
@@ -2420,6 +2423,7 @@
           headline: "Peti emas",
           claimLabel: "Klaim +" + fmt(amount) + " koin",
           onReward: function () {
+            S.goldenChestLeft = Math.max(0,(S.goldenChestLeft||0)-1);
             rewardFx(amount, "Peti emas terbuka: +" + fmt(amount) + " koin.");
           }
         });
@@ -2477,7 +2481,7 @@
       /* energy regen */
       setInterval(function () {
         if (S.energy < S.energyMax) { S.energy++; render(); }
-      }, 1000);
+      }, 10000);
 
 
       /* ---------- staking: lock coins, earn yield, convert to dollar ---------- */
@@ -2618,6 +2622,7 @@
       function claimStakeYield(id) {
         var st = S.stakes.filter(function (x) { return x.id === id; })[0];
         if (!st) return;
+        if (!stakeMature(st)) { toast("Masih terkunci — hasil staking bisa diklaim setelah masa kuncinya selesai."); return; }
         var amount = Math.floor(stakeAccrued(st));
         if (amount < 1) { toast("Hasil staking belum mencapai 1 koin — tunggu sebentar."); return; }
         st.claimedTotal = (st.claimedTotal || 0) + amount;
@@ -2789,8 +2794,8 @@
         if (payout > stake) G.won++;
         if (payout === 0 && stake > 0) G.jackpot = Math.min(2000, G.jackpot + Math.floor(stake * 0.2));
         G.history.unshift({ name: GAME_NAMES[type], stake: stake, payout: payout, net: payout - stake });
-        if (payout > stake && type !== "safe") G.pendingDouble = Math.min(payout, 1000);
-        if (payout === 0 && stake >= 20) G.pendingRecover = Math.floor(stake / 2);
+        if (payout > stake && type !== "safe" && (S.gameAdsLeft||0) > 0) G.pendingDouble = Math.min(payout - stake, 100);
+        if (payout === 0 && stake >= 20 && (S.gameAdsLeft||0) > 0) G.pendingRecover = Math.min(Math.floor(stake / 2), 100);
         G.lastResultDesc = desc;
         $("gameResultTitle").textContent = title;
         $("gameResultDesc").textContent = desc;
@@ -2861,6 +2866,7 @@
       $("gameAdBonus").addEventListener("click", function () {
         var amount = G.pendingDouble || G.pendingRecover;
         if (!amount) return;
+        if ((S.gameAdsLeft||0) < 1) { toast("Kuota iklan bonus game hari ini habis — kembali besok."); return; }
         var isDouble = G.pendingDouble > 0;
         playAd({
           rewardLabel: isDouble
@@ -2869,6 +2875,7 @@
           headline: isDouble ? "Bonus kemenangan" : "Taruhan kembali",
           claimLabel: "Klaim +" + fmt(amount) + " koin",
           onReward: function () {
+            S.gameAdsLeft = Math.max(0,(S.gameAdsLeft||0)-1);
             G.pendingDouble = 0; G.pendingRecover = 0;
             G.profit += amount;
             G.lastResultDesc = (G.lastResultDesc || "") + " Bonus iklan +" + fmt(amount) + " koin sudah masuk saldo.";
@@ -3137,13 +3144,14 @@
       }
       function clockLoop(ts) {
         if (!K.running) return;
-        if (K.lastTs) K.angle = (K.angle + CLOCK_ROUNDS[K.round].speed * (ts - K.lastTs) / 1000) % 360;
+        if (K.lastTs) K.angle = (K.angle + CLOCK_ROUNDS[K.round].speed * (K.speedFactor||1) * (ts - K.lastTs) / 1000) % 360;
         K.lastTs = ts;
         setClockHand();
         K.raf = requestAnimationFrame(clockLoop);
       }
       function clockBeginRound() {
         K.running = true; K.between = false; K.lastTs = 0;
+        K.speedFactor = 0.75 + Math.random() * 0.7;
         drawClockZone(); renderClockRounds();
         var b = $("clockStart");
         b.disabled = false;
@@ -3208,6 +3216,7 @@
         if (K.between) { clockBeginRound(); return; }
         if (G.active) return;
         var stake = validStake(); if (!stake) return;
+        if (stake > 100) { toast("Taruhan Tepat Jam 12 maksimal 100 koin per game."); return; }
         K.stake = stake; K.round = 0; K.cleared = 0;
         K.angle = 120 + Math.random() * 120;
         startCommon("clock", stake);
@@ -3227,7 +3236,7 @@
           "Taruhan " + fmt(K.stake) + " jadi " + fmt(payout) + " koin (×" + String(mult).replace(".", ",") + ").");
       });
 
-      /* --- Bongkar Brankas: kode 8 digit terbuka satu per satu --- */
+      /* --- Bongkar Brankas: 8 digit rahasia, 1 iklan sponsor membuka 1 digit --- */
       var SF = { code: "", startTs: 0, revealed: 0, raceDeadline: 0, running: false, lockUntil: 0, stake: 25, attempts: 1 };
       function renderSafeCode() {
         var html = "";
@@ -3250,15 +3259,17 @@
         $("safeInput").disabled = false;
         $("safeInput").value = "";
         $("safeSubmit").disabled = false;
+        $("safeRevealBtn").disabled = false;
         renderSafeCode();
         setGameFeedback("safeFeedback",
           (free ? "Tiket gratis dari iklan aktif. " : "Tiket 25 koin terpasang. ")
-          + "Digit pertama terbuka dalam 4 detik. Enam digit akan terbuka, dua digit terakhir tetap rahasia. Satu tebakan saja — sekali salah, ronde reset dan tiket dibayar lagi dari awal.", "");
+          + "Semua 8 digit rahasia. Tonton 1 iklan sponsor untuk membuka 1 digit, atau langsung tebak. Satu tebakan saja — sekali salah, ronde reset dan tiket dibayar lagi dari awal.", "");
         render();
       }
       function endSafe(payout, title, desc, feedback, cls) {
         SF.running = false;
-        SF.revealed = 6;
+        SF.revealed = 8;
+        $("safeRevealBtn").disabled = true;
         $("safeInput").disabled = true;
         $("safeSubmit").disabled = true;
         setGameFeedback("safeFeedback", feedback, cls);
@@ -3268,11 +3279,31 @@
       $("safeStart").addEventListener("click", function () { startSafe(false); });
       $("safeFreeBtn").addEventListener("click", function () {
         if (G.active) return;
+        if ((S.safeFreeLeft||0) < 1) { toast("Kuota tiket brankas gratis hari ini habis — kembali besok."); return; }
         playAd({
           rewardLabel: "Hadiah: tiket Bongkar Brankas gratis (senilai 25 koin)",
           headline: "Tiket brankas gratis",
           claimLabel: "Ambil tiket & main",
-          onReward: function () { startSafe(true); }
+          onReward: function () { S.safeFreeLeft = Math.max(0,(S.safeFreeLeft||0)-1); startSafe(true); }
+        });
+      });
+      $("safeRevealBtn").addEventListener("click", function () {
+        if (!SF.running || SF.revealed >= 8) return;
+        if (S.adsLeft < 1) { toast("Kuota iklan koin hari ini habis — kembali besok."); return; }
+        playAd({
+          rewardLabel: "Hadiah: 1 digit brankas terbuka setelah iklan sponsor selesai",
+          headline: "Tonton iklan sponsor",
+          claimLabel: "Buka 1 digit",
+          onReward: function () {
+            if (!SF.running || SF.revealed >= 8) return;
+            S.adsLeft--;
+            SF.revealed++;
+            renderSafeCode();
+            blip(990, 0.12, "triangle", 0.05);
+            if (SF.revealed >= 8) $("safeRevealBtn").disabled = true;
+            setGameFeedback("safeFeedback",
+              "Digit ke-" + SF.revealed + " terbuka. " + SF.revealed + " dari 8 digit terlihat — tonton iklan sponsor lagi untuk membuka digit berikutnya, atau tebak sekarang. Satu tebakan saja.", "");
+          }
         });
       });
       function submitSafe() {
@@ -3318,34 +3349,6 @@
         if ($("panel-game").classList.contains("on")) {
           $("safeJackpot").textContent = fmt(G.jackpot);
           $("safePickJackpot").textContent = "Jackpot " + fmt(G.jackpot);
-        }
-        if (!SF.running) return;
-        var elapsed = performance.now() - SF.startTs;
-        var revealed = Math.min(6, Math.floor(elapsed / 4000));
-        if (revealed !== SF.revealed) {
-          SF.revealed = revealed;
-          renderSafeCode();
-          blip(990, 0.12, "triangle", 0.05);
-          if (revealed >= 6 && !SF.raceDeadline) {
-            SF.raceDeadline = performance.now() + 30000;
-          }
-        }
-        if (SF.revealed >= 6) {
-          var left = SF.raceDeadline - performance.now();
-          if (left <= 0) {
-            var code = SF.code;
-            G.jackpot = 1000;
-            endSafe(0, "Waktu habis — brankas tetap terkunci",
-              "Kode lengkapnya " + code + ". " + (SF.stake > 0 ? "Tiket 25 koin hangus." : "Tiket gratis hangus, saldo aman."),
-              "Waktu habis. Kode lengkapnya " + code + " — ronde baru siap.", "bad");
-            return;
-          }
-          if (performance.now() >= SF.lockUntil) setGameFeedback("safeFeedback",
-            "Enam digit terbuka, dua digit terakhir tetap rahasia. Sisa tebakan: " + SF.attempts + " · sisa waktu " + Math.ceil(left / 1000) + " detik.", "");
-        } else if (performance.now() >= SF.lockUntil) {
-          var nextIn = 4 - Math.floor((elapsed % 4000) / 1000);
-          setGameFeedback("safeFeedback",
-            SF.revealed + " dari 6 digit terbuka. Digit berikutnya dalam " + nextIn + " detik — atau tebak kode lengkapnya sekarang. Sisa tebakan: " + SF.attempts + ".", "");
         }
       }, 250);
 
@@ -3504,7 +3507,6 @@
         ["8 lantai, satu ubin retak di tiap lantai. Ambil kemenangan kapan saja.", "8 floors, one cracked tile on each floor. Cash out anytime.", "8 pisos, una baldosa rota en cada piso. Retira cuando quieras.", "8 andares, um bloco quebrado em cada andar. Saque quando quiser.", "8 этажей, одна треснувшая плитка на каждом. Забирайте выигрыш в любой момент.", "8 kat, her katta bir kırık karo. Kazancı istediğin an al."],
         ["Grafik naik sampai ×100. Cairkan sebelum grafiknya jatuh.", "The chart climbs up to ×100. Cash out before it crashes.", "El gráfico sube hasta ×100. Retira antes de que caiga.", "O gráfico sobe até ×100. Saque antes de cair.", "График растёт до ×100. Заберите до падения.", "Grafik ×100 kadar yükselir. Düşmeden nakde çevir."],
         ["Hentikan jarum tepat di angka 12. Lima ronde, hadiah makin besar.", "Stop the hand exactly at 12. Five rounds, bigger rewards.", "Detén la aguja justo en el 12. Cinco rondas, premios mayores.", "Pare o ponteiro exatamente no 12. Cinco rodadas, prêmios maiores.", "Остановите стрелку точно на 12. Пять раундов, награды растут.", "İbreyi tam 12'de durdur. Beş tur, ödüller büyür."],
-        ["Satu brankas untuk semua. Kode 8 digit terbuka satu per satu — yang pertama memasukkan kode lengkap mengambil jackpot.", "One vault for everyone. The 8-digit code reveals one by one — first to enter the full code takes the jackpot.", "Una bóveda para todos. El código de 8 dígitos se revela uno por uno: el primero en ingresar el código completo se lleva el jackpot.", "Um cofre para todos. O código de 8 dígitos abre um por um — o primeiro a digitar o código completo leva o jackpot.", "Одно хранилище для всех. Код из 8 цифр открывается по одной — первый, кто введёт полный код, забирает jackpot.", "Herkes için tek kasa. 8 haneli kod tek tek açılır — tam kodu ilk giren jackpotu alır."],
         ["Normal", "Normal", "Normal", "Normal", "Обычный", "Normal"],
         ["3 ubin · puncak ×24,86", "3 tiles · top ×24,86", "3 baldosas · cima ×24,86", "3 blocos · topo ×24,86", "3 плитки · вершина ×24,86", "3 karo · zirve ×24,86"],
         ["Berisiko", "Risky", "Arriesgado", "Arriscado", "Рискованный", "Riskli"],
@@ -3517,7 +3519,6 @@
         ["Jam dengan zona emas di angka 12", "Clock with a golden zone at 12", "Reloj con zona dorada en el 12", "Relógio com zona dourada no 12", "Часы с золотой зоной на 12", "12'de altın bölgeli saat"],
         ["Hentikan jarum di zona emas angka 12. Tiap ronde jarum makin cepat, zonanya makin sempit.", "Stop the hand in the golden zone at 12. Each round the hand is faster and the zone narrower.", "Detén la aguja en la zona dorada del 12. Cada ronda la aguja va más rápido y la zona se estrecha.", "Pare o ponteiro na zona dourada do 12. A cada rodada o ponteiro acelera e a zona estreita.", "Остановите стрелку в золотой зоне на 12. Каждый раунд стрелка быстрее, зона уже.", "İbreyi 12'deki altın bölgede durdur. Her tur ibre hızlanır, bölge daralır."],
         ["Jackpot brankas", "Vault jackpot", "Jackpot de la bóveda", "Jackpot do cofre", "Jackpot хранилища", "Kasa jackpotu"],
-        ["Beli tiket 25 koin untuk ikut ronde ini. Digit kode terbuka satu per satu tiap 6 detik — masukkan kode lengkap sebelum pemain lain.", "Buy a 25-coin ticket to join this round. Code digits reveal one by one every 6 seconds — enter the full code before other players.", "Compra un boleto de 25 monedas para esta ronda. Los dígitos se revelan uno por uno cada 6 segundos: ingresa el código completo antes que otros.", "Compre um ingresso de 25 moedas para esta rodada. Os dígitos abrem um por um a cada 6 segundos — digite o código completo antes dos outros.", "Купите билет за 25 монет для этого раунда. Цифры открываются по одной каждые 6 секунд — введите полный код раньше других.", "Bu tura katılmak için 25 coin bilet al. Kod haneleri her 6 saniyede tek tek açılır — tam kodu diğerlerinden önce gir."],
         ["8 digit kode", "8-digit code", "Código de 8 dígitos", "Código de 8 dígitos", "Код из 8 цифр", "8 haneli kod"],
         ["Kode brankas 8 digit", "8-digit vault code", "Código de bóveda de 8 dígitos", "Código do cofre de 8 dígitos", "Код хранилища из 8 цифр", "8 haneli kasa kodu"],
         ["Bongkar", "Crack it", "Abrir", "Abrir", "Взломать", "Kır"],
@@ -3560,11 +3561,18 @@
         ["Terkunci selama 90 hari", "Locked 90 days · demo 5 minutes", "Bloqueado 90 días · demo 5 minutos", "Travado 90 dias · demo 5 minutos", "Блокировка 90 дней · демо 5 минут", "90 gün kilitli · demo 5 dakika"],
         ["APY efektif", "Effective APY", "APY efectivo", "APY efetivo", "Эффективный APY", "Efektif APY"],
         ["Perbaikan game & penyesuaian saldo", "Game fix & balance adjustment", "Corrección del juego y ajuste de saldo", "Correção do jogo e ajuste de saldo", "Исправление игры и корректировка баланса", "Oyun düzeltmesi ve bakiye ayarlaması"],
-        ["Kami menemukan celah di Bongkar Brankas dan waktu staking yang membuat koin bertambah jauh lebih cepat dari aturan. Keduanya sudah diperbaiki: dua digit terakhir brankas tetap rahasia dengan satu tebakan saja (sekali salah ronde reset dan tiket dibayar lagi), dan staking berjalan sesuai waktu nyata. Saldo yang berasal dari celah itu disesuaikan; saldo dari merge, misi, iklan, dan undangan teman tetap milikmu. Terima kasih sudah bermain.", "We found loopholes in Bongkar Brankas and staking time that made coins grow far faster than the rules. Both are fixed: the vault's last two digits stay secret with only one guess (one wrong guess resets the round and the ticket is paid again), and staking runs in real time. Balances that came from those loopholes were adjusted; balances from merge, missions, ads, and friend invites remain yours. Thank you for playing.", "Encontramos fallos en Bongkar Brankas y en el tiempo de staking que hacían crecer las monedas mucho más rápido de lo permitido. Ambos están corregidos: los dos últimos dígitos de la bóveda quedan en secreto con un solo intento (un error reinicia la ronda y el boleto se paga de nuevo) y el staking funciona en tiempo real. Los saldos procedentes de esos fallos se ajustaron; los saldos de merge, misiones, anuncios e invitaciones siguen siendo tuyos. Gracias por jugar.", "Encontramos falhas no Bongkar Brankas e no tempo de staking que faziam as moedas crescer muito mais rápido que as regras. Ambas foram corrigidas: os dois últimos dígitos do cofre ficam em segredo com um único palpite (um erro reinicia a rodada e o ingresso é pago de novo) e o staking funciona em tempo real. Saldos vindos dessas falhas foram ajustados; saldos de merge, missões, anúncios e convites continuam seus. Obrigado por jogar.", "Мы нашли лазейки в Bongkar Brankas и во времени staking, из-за которых монеты росли намного быстрее правил. Обе исправлены: последние две цифры хранилища остаются в секрете, попытка только одна (одна ошибка — раунд сбрасывается и билет оплачивается заново), а staking работает в реальном времени. Балансы, полученные через эти лазейки, скорректированы; балансы от merge, заданий, рекламы и приглашений друзей остаются вашими. Спасибо за игру.", "Bongkar Brankas ve staking süresinde coinlerin kurallardan çok daha hızlı artmasına yol açan açıklar bulduk. İkisi de düzeltildi: kasanın son iki hanesi gizli kalıyor ve tek tahmin hakkı var (bir yanlışta tur sıfırlanır ve bilet yeniden ödenir), staking gerçek zamanlı çalışıyor. Bu açıklardan gelen bakiyeler ayarlandı; merge, görev, reklam ve arkadaş davetlerinden gelen bakiyeler senin kalıyor. Oynadığın için teşekkürler."],
+        ["Kami menemukan celah di Bongkar Brankas dan waktu staking yang membuat koin bertambah jauh lebih cepat dari aturan. Keduanya sudah diperbaiki: semua digit brankas rahasia dengan satu tebakan saja (sekali salah ronde reset dan tiket dibayar lagi; 1 iklan sponsor membuka 1 digit), dan staking berjalan sesuai waktu nyata. Saldo yang berasal dari celah itu disesuaikan; saldo dari merge, misi, iklan, dan undangan teman tetap milikmu. Terima kasih sudah bermain.", "We found loopholes in Bongkar Brankas and staking time that made coins grow far faster than the rules. Both are fixed: all vault digits are secret with only one guess (one wrong guess resets the round and the ticket is paid again; 1 sponsor ad reveals 1 digit), and staking runs in real time. Balances that came from those loopholes were adjusted; balances from merge, missions, ads, and friend invites remain yours. Thank you for playing.", "Encontramos fallos en Bongkar Brankas y en el tiempo de staking que hacían crecer las monedas mucho más rápido de lo permitido. Ambos están corregidos: todos los dígitos de la bóveda son secretos con un solo intento (un error reinicia la ronda y el boleto se paga de nuevo; 1 anuncio patrocinado revela 1 dígito) y el staking funciona en tiempo real. Los saldos procedentes de esos fallos se ajustaron; los saldos de merge, misiones, anuncios e invitaciones siguen siendo tuyos. Gracias por jugar.", "Encontramos falhas no Bongkar Brankas e no tempo de staking que faziam as moedas crescer muito mais rápido que as regras. Ambas foram corrigidas: todos os dígitos do cofre são secretos com um único palpite (um erro reinicia a rodada e o ingresso é pago de novo; 1 anúncio patrocinado abre 1 dígito) e o staking funciona em tempo real. Saldos vindos dessas falhas foram ajustados; saldos de merge, missões, anúncios e convites continuam seus. Obrigado por jogar.", "Мы нашли лазейки в Bongkar Brankas и во времени staking, из-за которых монеты росли намного быстрее правил. Обе исправлены: все цифры хранилища секретны, попытка только одна (одна ошибка — раунд сбрасывается и билет оплачивается заново; 1 спонсорская реклама открывает 1 цифру), а staking работает в реальном времени. Балансы, полученные через эти лазейки, скорректированы; балансы от merge, заданий, рекламы и приглашений друзей остаются вашими. Спасибо за игру.", "Bongkar Brankas ve staking süresinde coinlerin kurallardan çok daha hızlı artmasına yol açan açıklar bulduk. İkisi de düzeltildi: kasanın tüm haneleri gizli ve tek tahmin hakkı var (bir yanlışta tur sıfırlanır ve bilet yeniden ödenir; 1 sponsor reklamı 1 hane açar), staking gerçek zamanlı çalışıyor. Bu açıklardan gelen bakiyeler ayarlandı; merge, görev, reklam ve arkadaş davetlerinden gelen bakiyeler senin kalıyor. Oynadığın için teşekkürler."],
         ["Penyesuaian saldo", "Balance adjustment", "Ajuste de saldo", "Ajuste de saldo", "Корректировка баланса", "Bakiye ayarlaması"],
         ["Mengerti", "Got it", "Entendido", "Entendi", "Понятно", "Anladım"],
-        ["Kode 8 digit: 6 digit terbuka satu per satu, 2 digit terakhir tetap rahasia. Satu tebakan saja — sekali salah, ronde reset dan tiket dibayar lagi dari awal.", "8-digit code: 6 digits reveal one by one, the last 2 stay secret. Only one guess — one wrong guess resets the round and the ticket is paid again.", "Código de 8 dígitos: 6 se revelan uno por uno, los 2 últimos quedan en secreto. Un solo intento: un error reinicia la ronda y el boleto se paga de nuevo.", "Código de 8 dígitos: 6 abrem um por um, os 2 últimos ficam em segredo. Um único palpite: um erro reinicia a rodada e o ingresso é pago de novo.", "Код из 8 цифр: 6 открываются по одной, последние 2 остаются в секрете. Только одна попытка — одна ошибка, и раунд сбрасывается, билет оплачивается заново.", "8 haneli kod: 6 hane tek tek açılır, son 2 hane gizli kalır. Tek tahmin hakkı — bir yanlışta tur sıfırlanır ve bilet yeniden ödenir."],
-        ["Beli tiket 25 koin untuk ikut ronde ini. Enam digit terbuka satu per satu tiap 4 detik, dua digit terakhir tetap rahasia. Satu tebakan saja — sekali salah, ronde reset dan tiket dibayar lagi dari awal.", "Buy a 25-coin ticket to join this round. Six digits reveal one by one every 4 seconds, the last two stay secret. Only one guess — one wrong guess resets the round and the ticket is paid again.", "Compra un boleto de 25 monedas para esta ronda. Seis dígitos se revelan uno por uno cada 4 segundos, los dos últimos quedan en secreto. Un solo intento: un error reinicia la ronda y el boleto se paga de nuevo.", "Compre um ingresso de 25 moedas para esta rodada. Seis dígitos abrem um por um a cada 4 segundos, os dois últimos ficam em segredo. Um único palpite: um erro reinicia a rodada e o ingresso é pago de novo.", "Купите билет за 25 монет для этого раунда. Шесть цифр открываются по одной каждые 4 секунды, последние две остаются в секрете. Только одна попытка — одна ошибка, и раунд сбрасывается, билет оплачивается заново.", "Bu tur için 25 coinlik bilet al. Altı hane her 4 saniyede tek tek açılır, son iki hane gizli kalır. Tek tahmin hakkı — bir yanlışta tur sıfırlanır ve bilet yeniden ödenir."],
+        ["Kode 8 digit semuanya rahasia. Tonton 1 iklan sponsor untuk membuka 1 digit. Satu tebakan saja — sekali salah, ronde reset dan tiket dibayar lagi dari awal.", "All 8 digits are secret. Watch 1 sponsor ad to reveal 1 digit. Only one guess — one wrong guess resets the round and the ticket is paid again.", "Los 8 dígitos son secretos. Mira 1 anuncio patrocinado para revelar 1 dígito. Un solo intento: un error reinicia la ronda y el boleto se paga de nuevo.", "Todos os 8 dígitos são secretos. Assista a 1 anúncio patrocinado para abrir 1 dígito. Um único palpite: um erro reinicia a rodada e o ingresso é pago de novo.", "Все 8 цифр секретны. Посмотрите 1 спонсорскую рекламу, чтобы открыть 1 цифру. Только одна попытка — одна ошибка, и раунд сбрасывается, билет оплачивается заново.", "8 hanenin tamamı gizli. 1 hane açmak için 1 sponsor reklamı izle. Tek tahmin hakkı — bir yanlışta tur sıfırlanır ve bilet yeniden ödenir."],
+        ["Beli tiket 25 koin untuk ikut ronde ini. Semua 8 digit rahasia — tonton 1 iklan sponsor untuk membuka 1 digit. Satu tebakan saja — sekali salah, ronde reset dan tiket dibayar lagi dari awal.", "Buy a 25-coin ticket to join this round. All 8 digits are secret — watch 1 sponsor ad to reveal 1 digit. Only one guess — one wrong guess resets the round and the ticket is paid again.", "Compra un boleto de 25 monedas para esta ronda. Los 8 dígitos son secretos: mira 1 anuncio patrocinado para revelar 1 dígito. Un solo intento: un error reinicia la ronda y el boleto se paga de nuevo.", "Compre um ingresso de 25 moedas para esta rodada. Todos os 8 dígitos são secretos — assista a 1 anúncio patrocinado para abrir 1 dígito. Um único palpite: um erro reinicia a rodada e o ingresso é pago de novo.", "Купите билет за 25 монет для этого раунда. Все 8 цифр секретны — посмотрите 1 спонсорскую рекламу, чтобы открыть 1 цифру. Только одна попытка — одна ошибка, и раунд сбрасывается, билет оплачивается заново.", "Bu tur için 25 coinlik bilet al. 8 hanenin tamamı gizli — 1 hane açmak için 1 sponsor reklamı izle. Tek tahmin hakkı — bir yanlışta tur sıfırlanır ve bilet yeniden ödenir."],
+        ["Tonton iklan sponsor · buka 1 digit", "Watch sponsor ad · reveal 1 digit", "Ver anuncio patrocinado · revelar 1 dígito", "Assistir anúncio patrocinado · abrir 1 dígito", "Спонсорская реклама · открыть 1 цифру", "Sponsor reklamı izle · 1 hane aç"],
+        ["Kuota iklan bonus game hari ini habis — kembali besok.", "Game bonus ad quota used up today — come back tomorrow.", "Cuota de anuncios de bonus de juego agotada hoy: vuelve mañana.", "Cota de anúncios de bônus de jogo esgotada hoje — volte amanhã.", "Лимит рекламы игровых бонусов на сегодня исчерпан — приходите завтра.", "Oyun bonusu reklam kotası bugün doldu — yarın gel."],
+        ["Kuota tiket brankas gratis hari ini habis — kembali besok.", "Free vault ticket quota used up today — come back tomorrow.", "Cuota de boletos gratis de la bóveda agotada hoy: vuelve mañana.", "Cota de ingressos grátis do cofre esgotada hoje — volte amanhã.", "Лимит бесплатных билетов в хранилище на сегодня исчерпан — приходите завтра.", "Ücretsiz kasa bileti kotası bugün doldu — yarın gel."],
+        ["Taruhan Tepat Jam 12 maksimal 100 koin per game.", "Tepat Jam 12 bet is at most 100 coins per game.", "La apuesta de Tepat Jam 12 es de máximo 100 monedas por juego.", "A aposta do Tepat Jam 12 é de no máximo 100 moedas por jogo.", "Ставка в Tepat Jam 12 — максимум 100 монет за игру.", "Tepat Jam 12 bahsi oyun başına en fazla 100 coin."],
+        ["Tonton iklan sponsor", "Watch sponsor ad", "Ver anuncio patrocinado", "Assistir anúncio patrocinado", "Смотреть спонсорскую рекламу", "Sponsor reklamı izle"],
+        ["Buka 1 digit", "Reveal 1 digit", "Revelar 1 dígito", "Abrir 1 dígito", "Открыть 1 цифру", "1 hane aç"],
+        ["Hadiah: 1 digit brankas terbuka setelah iklan sponsor selesai", "Reward: 1 vault digit revealed after the sponsor ad finishes", "Recompensa: 1 dígito de la bóveda revelado al terminar el anuncio patrocinado", "Recompensa: 1 dígito do cofre aberto após o anúncio patrocinado", "Награда: 1 цифра хранилища откроется после спонсорской рекламы", "Ödül: sponsor reklamı bitince 1 kasa hanesi açılır"],
         ["Hasil per hari", "Yield per day", "Rendimiento por día", "Rendimento por dia", "Доход в день", "Günlük kazanç"],
         ["Salah — ronde reset", "Wrong — round reset", "Error: ronda reiniciada", "Erro — rodada reiniciada", "Ошибка — раунд сброшен", "Yanlış — tur sıfırlandı"],
         ["Waktu habis — brankas tetap terkunci", "Time up — vault stays locked", "Tiempo agotado: la bóveda sigue cerrada", "Tempo esgotado — cofre continua travado", "Время вышло — хранилище закрыто", "Süre doldu — kasa kilitli kalıyor"],
@@ -3828,8 +3836,6 @@
         [/^Jarum meleset di ronde (\d+)$/, "Hand missed in round $1", "La aguja falló en la ronda $1", "O ponteiro errou na rodada $1", "Стрелка промахнулась в раунде $1", "İbre $1. turda kaçırdı"],
         [/^Kemenangan diambil setelah ronde (\d+): ([\d.,]+) koin\.$/, "Winnings taken after round $1: $2 coins.", "Ganancia retirada tras la ronda $1: $2 monedas.", "Ganhos sacados após a rodada $1: $2 moedas.", "Выигрыш забран после раунда $1: $2 монет.", "Kazanç $1. turdan sonra alındı: $2 coin."],
         [/^Tepat Jam 12 — berhenti di ronde (\d+)$/, "Tepat Jam 12 — stopped at round $1", "Tepat Jam 12: parada en la ronda $1", "Tepat Jam 12 — parou na rodada $1", "Tepat Jam 12 — остановка на раунде $1", "Tepat Jam 12 — $1. turda duruldu"],
-        [/^Tiket gratis dari iklan aktif\. Digit pertama terbuka dalam 6 detik\. Kamu boleh menebak kode lengkapnya kapan saja\.$/, "Free ad ticket active. First digit reveals in 6 seconds. You may guess the full code anytime.", "Boleto gratis del anuncio activo. El primer dígito se revela en 6 segundos. Puedes adivinar el código completo cuando quieras.", "Ingresso grátis do anúncio ativo. O primeiro dígito abre em 6 segundos. Você pode chutar o código completo quando quiser.", "Бесплатный билет от рекламы активен. Первая цифра откроется через 6 секунд. Полный код можно угадывать в любой момент.", "Reklamdan ücretsiz bilet aktif. İlk hane 6 saniyede açılır. Tam kodu istediğin an tahmin edebilirsin."],
-        [/^Tiket 25 koin terpasang\. Digit pertama terbuka dalam 6 detik\. Kamu boleh menebak kode lengkapnya kapan saja\.$/, "25-coin ticket placed. First digit reveals in 6 seconds. You may guess the full code anytime.", "Boleto de 25 monedas colocado. El primer dígito se revela en 6 segundos. Puedes adivinar el código completo cuando quieras.", "Ingresso de 25 moedas feito. O primeiro dígito abre em 6 segundos. Você pode chutar o código completo quando quiser.", "Билет за 25 монет куплен. Первая цифра откроется через 6 секунд. Полный код можно угадывать в любой момент.", "25 coin bilet koyuldu. İlk hane 6 saniyede açılır. Tam kodu istediğin an tahmin edebilirsin."],
         [/^Kode harus 8 digit\. Yang sudah terbuka: (\d+) digit\.$/, "Code must be 8 digits. Revealed so far: $1 digits.", "El código debe tener 8 dígitos. Revelados: $1 dígitos.", "O código deve ter 8 dígitos. Abertos: $1 dígitos.", "Код должен быть из 8 цифр. Открыто: $1 цифр.", "Kod 8 haneli olmalı. Açılan: $1 hane."],
         [/^Brankas terkunci sebentar setelah tebakan salah — tunggu (\d+) detik\.$/, "Vault locked briefly after a wrong guess — wait $1 seconds.", "Bóveda bloqueada un momento tras un intento errado: espera $1 segundos.", "Cofre travado por um momento após chute errado — espere $1 segundos.", "Хранилище ненадолго заблокировано после неверной попытки — подождите $1 сек.", "Yanlış tahmin sonrası kasa kısa süre kilitli — $1 saniye bekle."],
         [/^Kode (\d+) tepat\. Jackpot ([\d.,]+) koin masuk saldo — bisa di-staking atau dikonversi ke dollar\.$/, "Code $1 correct. Jackpot $2 coins to balance — can be staked or converted to dollars.", "Código $1 correcto. Jackpot de $2 monedas al saldo: se puede poner en staking o convertir a dólares.", "Código $1 correto. Jackpot de $2 moedas no saldo — pode ir para staking ou virar dólares.", "Код $1 верный. Jackpot $2 монет на баланс — можно в staking или конвертировать в доллары.", "Kod $1 doğru. Jackpot $2 coin bakiyeye girdi — staking yapılabilir veya dolara çevrilebilir."],
@@ -3851,13 +3857,12 @@
         [/^\+([\d.,]+) koin$/, "+$1 coins", "+$1 monedas", "+$1 moedas", "+$1 монет", "+$1 coin"],
         [/^([\d.,]+) koin$/, "$1 coins", "$1 monedas", "$1 moedas", "$1 монет", "$1 coin"],
         [/^([\d.,]+) rb$/, "$1K", "$1 mil", "$1 mil", "$1 тыс.", "$1 B"],
-        [/^Tiket gratis dari iklan aktif\. Digit pertama terbuka dalam 4 detik\. Enam digit akan terbuka, dua digit terakhir tetap rahasia\. Satu tebakan saja — sekali salah, ronde reset dan tiket dibayar lagi dari awal\.$/, "Free ticket from ad active. First digit reveals in 4 seconds. Six digits will reveal, the last two stay secret. Only one guess — one wrong guess resets the round and the ticket is paid again.", "Boleto gratis del anuncio activo. El primer dígito se revela en 4 segundos. Se revelarán seis dígitos, los dos últimos quedan en secreto. Un solo intento: un error reinicia la ronda y el boleto se paga de nuevo.", "Ingresso grátis do anúncio ativo. O primeiro dígito abre em 4 segundos. Seis dígitos abrirão, os dois últimos ficam em segredo. Um único palpite: um erro reinicia a rodada e o ingresso é pago de novo.", "Бесплатный билет из рекламы активен. Первая цифра откроется через 4 секунды. Откроются шесть цифр, последние две останутся в секрете. Только одна попытка — одна ошибка, и раунд сбрасывается, билет оплачивается заново.", "Reklamdan ücretsiz bilet aktif. İlk hane 4 saniyede açılır. Altı hane açılacak, son iki hane gizli kalacak. Tek tahmin hakkı — bir yanlışta tur sıfırlanır ve bilet yeniden ödenir."],
-        [/^Tiket 25 koin terpasang\. Digit pertama terbuka dalam 4 detik\. Enam digit akan terbuka, dua digit terakhir tetap rahasia\. Satu tebakan saja — sekali salah, ronde reset dan tiket dibayar lagi dari awal\.$/, "25-coin ticket placed. First digit reveals in 4 seconds. Six digits will reveal, the last two stay secret. Only one guess — one wrong guess resets the round and the ticket is paid again.", "Boleto de 25 monedas colocado. El primer dígito se revela en 4 segundos. Se revelarán seis dígitos, los dos últimos quedan en secreto. Un solo intento: un error reinicia la ronda y el boleto se paga de nuevo.", "Ingresso de 25 moedas colocado. O primeiro dígito abre em 4 segundos. Seis dígitos abrirão, os dois últimos ficam em segredo. Um único palpite: um erro reinicia a rodada e o ingresso é pago de novo.", "Билет за 25 монет поставлен. Первая цифра откроется через 4 секунды. Откроются шесть цифр, последние две останутся в секрете. Только одна попытка — одна ошибка, и раунд сбрасывается, билет оплачивается заново.", "25 coinlik bilet alındı. İlk hane 4 saniyede açılır. Altı hane açılacak, son iki hane gizli kalacak. Tek tahmin hakkı — bir yanlışta tur sıfırlanır ve bilet yeniden ödenir."],
         [/^Kode salah — (\d+) dari 8 digit tepat posisinya\. Ronde reset, bayar tiket lagi untuk mencoba lagi\.$/, "Wrong code — $1 of 8 digits in the right position. Round reset, pay the ticket again to try again.", "Código incorrecto: $1 de 8 dígitos en la posición correcta. Ronda reiniciada, paga el boleto de nuevo para intentarlo otra vez.", "Código errado — $1 de 8 dígitos na posição certa. Rodada reiniciada, pague o ingresso de novo para tentar outra vez.", "Неверный код — $1 из 8 цифр на своих местах. Раунд сброшен, оплатите билет заново, чтобы попробовать снова.", "Yanlış kod — 8 haneden $1 tanesi doğru konumda. Tur sıfırlandı, tekrar denemek için bileti yeniden öde."],
+        [/^Tiket gratis dari iklan aktif\. Semua 8 digit rahasia\. Tonton 1 iklan sponsor untuk membuka 1 digit, atau langsung tebak\. Satu tebakan saja — sekali salah, ronde reset dan tiket dibayar lagi dari awal\.$/, "Free ticket from ad active. All 8 digits are secret. Watch 1 sponsor ad to reveal 1 digit, or guess right away. Only one guess — one wrong guess resets the round and the ticket is paid again.", "Boleto gratis del anuncio activo. Los 8 dígitos son secretos. Mira 1 anuncio patrocinado para revelar 1 dígito o adivina ya. Un solo intento: un error reinicia la ronda y el boleto se paga de nuevo.", "Ingresso grátis do anúncio ativo. Todos os 8 dígitos são secretos. Assista a 1 anúncio patrocinado para abrir 1 dígito ou chute já. Um único palpite: um erro reinicia a rodada e o ingresso é pago de novo.", "Бесплатный билет из рекламы активен. Все 8 цифр секретны. Посмотрите 1 спонсорскую рекламу, чтобы открыть 1 цифру, или угадывайте сразу. Только одна попытка — одна ошибка, и раунд сбрасывается, билет оплачивается заново.", "Reklamdan ücretsiz bilet aktif. 8 hanenin tamamı gizli. 1 hane açmak için 1 sponsor reklamı izle veya hemen tahmin et. Tek tahmin hakkı — bir yanlışta tur sıfırlanır ve bilet yeniden ödenir."],
+        [/^Tiket 25 koin terpasang\. Semua 8 digit rahasia\. Tonton 1 iklan sponsor untuk membuka 1 digit, atau langsung tebak\. Satu tebakan saja — sekali salah, ronde reset dan tiket dibayar lagi dari awal\.$/, "25-coin ticket placed. All 8 digits are secret. Watch 1 sponsor ad to reveal 1 digit, or guess right away. Only one guess — one wrong guess resets the round and the ticket is paid again.", "Boleto de 25 monedas colocado. Los 8 dígitos son secretos. Mira 1 anuncio patrocinado para revelar 1 dígito o adivina ya. Un solo intento: un error reinicia la ronda y el boleto se paga de nuevo.", "Ingresso de 25 moedas colocado. Todos os 8 dígitos são secretos. Assista a 1 anúncio patrocinado para abrir 1 dígito ou chute já. Um único palpite: um erro reinicia a rodada e o ingresso é pago de novo.", "Билет за 25 монет поставлен. Все 8 цифр секретны. Посмотрите 1 спонсорскую рекламу, чтобы открыть 1 цифру, или угадывайте сразу. Только одна попытка — одна ошибка, и раунд сбрасывается, билет оплачивается заново.", "25 coinlik bilet alındı. 8 hanenin tamamı gizli. 1 hane açmak için 1 sponsor reklamı izle veya hemen tahmin et. Tek tahmin hakkı — bir yanlışta tur sıfırlanır ve bilet yeniden ödenir."],
+        [/^Digit ke-(\d+) terbuka\. (\d+) dari 8 digit terlihat — tonton iklan sponsor lagi untuk membuka digit berikutnya, atau tebak sekarang\. Satu tebakan saja\.$/, "Digit $1 revealed. $2 of 8 digits visible — watch another sponsor ad to reveal the next digit, or guess now. Only one guess.", "Dígito $1 revelado. $2 de 8 dígitos visibles: mira otro anuncio patrocinado para revelar el siguiente o adivina ahora. Un solo intento.", "Dígito $1 aberto. $2 de 8 dígitos visíveis — assista a outro anúncio patrocinado para abrir o próximo ou chute agora. Um único palpite.", "Цифра $1 открыта. Видно $2 из 8 цифр — посмотрите ещё одну спонсорскую рекламу, чтобы открыть следующую, или угадывайте сейчас. Только одна попытка.", "$1. hane açıldı. 8 haneden $2 tanesi görünüyor — sonraki haneyi açmak için bir sponsor reklamı daha izle veya şimdi tahmin et. Tek tahmin hakkı."],
         [/^Kode lengkapnya (\d+)\. Tiket 25 koin hangus\. Bayar tiket lagi untuk mencoba ronde baru\.$/, "The full code was $1. The 25-coin ticket is lost. Pay the ticket again for a new round.", "El código completo era $1. El boleto de 25 monedas se pierde. Paga el boleto de nuevo para una nueva ronda.", "O código completo era $1. O ingresso de 25 moedas foi perdido. Pague o ingresso de novo para uma nova rodada.", "Полный код был $1. Билет за 25 монет сгорел. Оплатите билет заново для нового раунда.", "Tam kod $1 idi. 25 coinlik bilet yandı. Yeni tur için bileti yeniden öde."],
         [/^Kode lengkapnya (\d+)\. Tiket gratis hangus, saldo aman\. Bayar tiket lagi untuk mencoba ronde baru\.$/, "The full code was $1. The free ticket is lost, balance safe. Pay the ticket again for a new round.", "El código completo era $1. El boleto gratis se pierde, saldo a salvo. Paga el boleto de nuevo para una nueva ronda.", "O código completo era $1. O ingresso grátis foi perdido, saldo seguro. Pague o ingresso de novo para uma nova rodada.", "Полный код был $1. Бесплатный билет сгорел, баланс в безопасности. Оплатите билет заново для нового раунда.", "Tam kod $1 idi. Ücretsiz bilet yandı, bakiye güvende. Yeni tur için bileti yeniden öde."],
-        [/^Enam digit terbuka, dua digit terakhir tetap rahasia\. Sisa tebakan: (\d+) · sisa waktu (\d+) detik\.$/, "Six digits revealed, the last two stay secret. Guesses left: $1 · time left $2 seconds.", "Seis dígitos revelados, los dos últimos quedan en secreto. Intentos restantes: $1 · tiempo restante $2 segundos.", "Seis dígitos abertos, os dois últimos ficam em segredo. Palpites restantes: $1 · tempo restante $2 segundos.", "Шесть цифр открыто, последние две в секрете. Осталось попыток: $1 · осталось времени $2 сек.", "Altı hane açıldı, son iki hane gizli. Kalan tahmin: $1 · kalan süre $2 saniye."],
-        [/^(\d+) dari 6 digit terbuka\. Digit berikutnya dalam (\d+) detik — atau tebak kode lengkapnya sekarang\. Sisa tebakan: (\d+)\.$/, "$1 of 6 digits revealed. Next digit in $2 seconds — or guess the full code now. Guesses left: $3.", "$1 de 6 dígitos revelados. Siguiente dígito en $2 segundos, o adivina el código completo ahora. Intentos restantes: $3.", "$1 de 6 dígitos abertos. Próximo dígito em $2 segundos — ou chute o código completo agora. Palpites restantes: $3.", "$1 из 6 цифр открыто. Следующая цифра через $2 сек. — или угадывайте полный код сейчас. Осталось попыток: $3.", "6 haneden $1 tanesi açıldı. Sonraki hane $2 saniyede — veya tam kodu şimdi tahmin et. Kalan tahmin: $3."],
         [/^Waktu habis\. Kode lengkapnya (\d+) — ronde baru siap\.$/, "Time up. The full code was $1 — new round ready.", "Tiempo agotado. El código completo era $1: nueva ronda lista.", "Tempo esgotado. O código completo era $1 — nova rodada pronta.", "Время вышло. Полный код был $1 — новый раунд готов.", "Süre doldu. Tam kod $1 idi — yeni tur hazır."],
         [/^Terkunci · sisa (\d+) hari (\d+) jam$/, "Locked · $1 days $2 hours left", "Bloqueado · quedan $1 días $2 horas", "Travado · restam $1 dias $2 horas", "Заблокировано · осталось $1 дн. $2 ч.", "Kilitli · $1 gün $2 saat kaldı"],
         [/^Terkunci (\d+) hari (\d+) jam$/, "Locked $1 days $2 hours", "Bloqueado $1 días $2 horas", "Travado $1 dias $2 horas", "Заблокировано $1 дн. $2 ч.", "Kilitli $1 gün $2 saat"],
@@ -4087,7 +4092,7 @@
             S.energy=Math.max(0,S.energy-CAPTCHA_COST);
             var gain=(25+S.multitapLvl*5)*comboMult()*(Date.now()<S.turboUntil?2:1)*(S.goldenNext?GOLDEN_MULT:1);
             S.goldenNext=false;
-            S.combo++; S.taps++;
+            S.combo=0; S.taps++;
             cell.innerHTML=mergeCoinHTML(2);
             var cc=cell.firstChild;
             setFeedback("Koin emas diklaim: +"+fmt(gain)+" koin masuk saldo!","ok");
@@ -4209,12 +4214,12 @@
       try{
         var n=document.getElementById("fixNotice");
         if(!n) return;
-        if(localStorage.getItem("rhc_fix_notice_20270102")){ n.style.display="none"; return; }
+        if(localStorage.getItem("rhc_fix_notice_20270102_v2")){ n.style.display="none"; return; }
         var b=document.getElementById("fixNoticeClose");
-        if(b) b.onclick=function(){ localStorage.setItem("rhc_fix_notice_20270102","1"); n.style.display="none"; };
+        if(b) b.onclick=function(){ localStorage.setItem("rhc_fix_notice_20270102_v2","1"); n.style.display="none"; };
       }catch(e){}
     })();
     </script>
-  <!-- rhc-deploy-20270102-fix -->
+  <!-- rhc-deploy-20270102-brankas-rahasia -->
   </body>
 </html>
