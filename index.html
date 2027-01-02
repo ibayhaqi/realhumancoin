@@ -703,7 +703,7 @@
           <div class="row">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>
             <span><span id="energyNow">100</span> <span class="max">/ <span id="energyMax">100</span></span></span>
-            <span class="regen">1 klaim emas = 10 energi · +1/detik</span>
+            <span class="regen">1 klaim emas = 10 energi · +1 per 10 detik</span>
           </div>
           <div class="bar"><i id="energyBar" style="width:100%"></i></div>
         </div>
@@ -716,7 +716,7 @@
           </button>
           <button class="quick-btn" id="energyAdBtn">
             <span class="qi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="16" height="10" rx="2"/><path d="M22 11v2"/><path d="M6 11v2M10 11v2M14 11v2"/></svg></span>
-            <span><b>Energi penuh</b><small id="energyAdSub">Isi sekarang · sisa 5×</small></span>
+            <span><b>+20 energi</b><small id="energyAdSub">Isi sekarang · sisa 5×</small></span>
             <span class="ad-mini">Iklan</span>
           </button>
         </div>
@@ -796,7 +796,7 @@
             </button>
             <button class="ad-tile" data-tile="energy">
               <span class="qi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="16" height="10" rx="2"/><path d="M22 11v2"/><path d="M6 11v2M10 11v2M14 11v2"/></svg></span>
-              <span><b>Energi penuh</b><small>Isi tanpa menunggu</small></span>
+              <span><b>+20 energi</b><small>Isi tanpa menunggu</small></span>
             </button>
             <button class="ad-tile" data-tile="golden">
               <span class="qi"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></span>
@@ -1351,8 +1351,34 @@
         turboUntil: 0, turboWasActive: false, goldenNext: false,
         adUpgradeUsed: {}, leagueBonusUsed: {}, refDouble: false,
         combo: 0, comboTimer: 0, sound: true,
-        stakes: [], usd: 0, convertedCoins: 0, apyBoostNext: false, stakeSeq: 0
+        stakes: [], usd: 0, convertedCoins: 0, apyBoostNext: false, stakeSeq: 0, maxSeenTs: 0, adDay: ""
       };
+      /* Waktu tepercaya: jam server (header Date halaman ini) + performance.now.
+         Mengganti tanggal/jam/zona waktu perangkat tidak mereset kuota harian
+         dan tidak mempercepat staking/turbo. Tanpa server (offline), waktu
+         dibatasi maxSeenTs tersimpan + lama sesi berjalan. */
+      var serverAnchor = null, sessionPerf0 = performance.now();
+      function trustedNow() {
+        if (serverAnchor) return serverAnchor.server + (performance.now() - serverAnchor.perf);
+        if (S.maxSeenTs) return Math.min(Date.now(), S.maxSeenTs + (performance.now() - sessionPerf0) + 300000);
+        return Date.now();
+      }
+      function dayKeyWIB(ts) { return new Date(ts + 7 * 3600000).toISOString().slice(0, 10); }
+      function syncServerTime() {
+        try {
+          var t0 = performance.now();
+          fetch(location.href.split("#")[0], { method: "HEAD", cache: "no-store" })
+            .then(function (r) {
+              var d = Date.parse(r.headers.get("date") || "");
+              if (d) {
+                serverAnchor = { server: d + (performance.now() - t0) / 2, perf: performance.now() };
+                if (typeof render === "function") render();
+              }
+            }).catch(function () {});
+        } catch (e) {}
+      }
+      syncServerTime();
+      setInterval(syncServerTime, 600000);
       var LEAGUES = [
         { name: "Perunggu", at: 0 },
         { name: "Perak", at: 500 },
@@ -1508,15 +1534,16 @@
       function txLog(amount, source) {
         if (!amount) return;
         if (!Array.isArray(S.txHistory)) S.txHistory = [];
-        S.txHistory.unshift({ t: Date.now(), amount: amount, label: TX_LABELS[source] || source || "Koin" });
-        var cutoff = Date.now() - 48 * 3600 * 1000;
+        S.txHistory.unshift({ t: trustedNow(), amount: amount, label: TX_LABELS[source] || source || "Koin" });
+        try { document.dispatchEvent(new Event("rhc-save")); } catch (e) {}
+        var cutoff = trustedNow() - 48 * 3600 * 1000;
         S.txHistory = S.txHistory.filter(function (x) { return x.t >= cutoff; }).slice(0, 200);
         try { localStorage.setItem("rhc_tx", JSON.stringify(S.txHistory)); } catch (e) {}
       }
       function seedTx() {
         if (Array.isArray(S.txHistory) && S.txHistory.length) return;
         try { var local = JSON.parse(localStorage.getItem("rhc_tx") || "[]"); if (local.length) { S.txHistory = local; return; } } catch (e) {}
-        var rows = [], now = Date.now();
+        var rows = [], now = trustedNow();
         (S.stakes || []).forEach(function (st) { rows.push({ t: st.start || now, amount: -st.principal, label: "Staking koin" }); });
         if (S.convertedCoins > 0) rows.push({ t: now, amount: -S.convertedCoins, label: "Konversi ke dollar" });
         if (S.earned > 0) rows.push({ t: now, amount: S.earned, label: "Koin masuk sesi ini" });
@@ -1525,7 +1552,7 @@
       function renderTx() {
         seedTx();
         var el = $("txList"); if (!el) return;
-        var cutoff = Date.now() - 48 * 3600 * 1000;
+        var cutoff = trustedNow() - 48 * 3600 * 1000;
         var rows = (Array.isArray(S.txHistory) ? S.txHistory : []).filter(function (x) { return x.t >= cutoff; });
         if (!rows.length) { el.innerHTML = '<div style="color:var(--muted);font-size:14px">Belum ada transaksi dalam 48 jam terakhir.</div>'; return; }
         el.innerHTML = rows.map(function (x) {
@@ -1603,15 +1630,39 @@
       }
 
       /* ---------- render ---------- */
+      var QUOTA_CAPS = { adsLeft: 15, turboAdsLeft: 5, energyAdsLeft: 3, chestAdsLeft: 5, goldenAdsLeft: 3, gameAdsLeft: 5, safeFreeLeft: 3, goldenChestLeft: 3 };
+      function timeIsTrusted() { return !!serverAnchor || !!S.maxSeenTs; }
       function render() {
-        var todayKey = new Date().toDateString();
-        if (S.adDay !== todayKey) { S.adDay = todayKey; S.adsLeft = 15; S.turboAdsLeft = 5; S.energyAdsLeft = 3; S.chestAdsLeft = 5; S.goldenAdsLeft = 3; S.gameAdsLeft = 5; S.safeFreeLeft = 3; S.goldenChestLeft = 3; }
+        var nowT = trustedNow();
+        if (timeIsTrusted() && (!S.maxSeenTs || nowT > S.maxSeenTs)) S.maxSeenTs = nowT;
+        var todayKey = dayKeyWIB(nowT), storedDay = "";
+        if (/^\d{4}-\d{2}-\d{2}$/.test(S.adDay || "")) storedDay = S.adDay;
+        else if (S.adDay) {
+          var parsedDay = Date.parse(S.adDay);
+          if (parsedDay) storedDay = Math.abs(parsedDay - nowT) <= 36 * 3600000 ? todayKey : dayKeyWIB(parsedDay);
+        }
+        if (!timeIsTrusted()) { /* tunggu jam server sebelum reset kuota */ }
+        else if (!storedDay) S.adDay = todayKey;
+        else if (todayKey > storedDay) {
+          S.adDay = todayKey; S.adsLeft = 15; S.turboAdsLeft = 5; S.energyAdsLeft = 3; S.chestAdsLeft = 5;
+          S.goldenAdsLeft = 3; S.gameAdsLeft = 5; S.safeFreeLeft = 3; S.goldenChestLeft = 3;
+          S.dailyClaimed = false; S.dailyDoubleUsed = false;
+        } else S.adDay = storedDay;
+        Object.keys(QUOTA_CAPS).forEach(function (k) {
+          var v = S[k];
+          S[k] = (typeof v === "number" && isFinite(v)) ? Math.max(0, Math.min(QUOTA_CAPS[k], Math.floor(v))) : QUOTA_CAPS[k];
+        });
+        if (!(S.points >= 0)) S.points = 0;
+        if (!(S.usd >= 0)) S.usd = 0;
+        if (!(S.combo >= 0)) S.combo = 0;
+        S.energy = Math.max(0, Math.min(S.energyMax || 100, S.energy || 0));
+        lastLeagueIdx = Math.max(lastLeagueIdx, league().idx);
         renderTx();
         var lg = league();
         $("leagueName").textContent = "Liga " + lg.cur.name;
         $("levelNum").textContent = lg.idx + 1;
         $("levelName").textContent = lg.cur.name;
-        var turboOn = Date.now() < S.turboUntil;
+        var turboOn = trustedNow() < S.turboUntil;
         $("pillPerTap").textContent = "+25" + (turboOn ? " ×2" : "") + " / klaim emas";
         $("statPerTap").textContent = "+25" + (turboOn ? " ×2" : "");
         $("statTaps").textContent = fmt(S.taps);
@@ -1635,7 +1686,7 @@
         $("energyBar").style.width = (S.energy / S.energyMax) * 100 + "%";
         $("captchaCard").classList.toggle("empty", S.energy < CAPTCHA_COST);
         $("tapHint").textContent = S.energy < CAPTCHA_COST
-          ? "Energi kurang untuk klaim emas berikutnya — isi lewat iklan di bawah, refill di Boost, atau tunggu terisi (+1/detik)."
+          ? "Energi kurang untuk klaim emas berikutnya — isi lewat iklan di bawah, refill di Boost, atau tunggu terisi (+1 per 10 detik)."
           : "Gabungkan koin perunggu jadi perak, perak jadi emas, lalu dua emas diklaim +25 koin. Kurs 1.000 koin = $1.";
         updateCaptchaMeta();
         $("dailyBanner").style.display = S.dailyDoubleUsed ? "none" : "";
@@ -1668,7 +1719,7 @@
         return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
       }
       function updateAdLabels() {
-        var now = Date.now();
+        var now = trustedNow();
         var turboLeft = S.turboUntil - now;
         var tb = $("turboBtn");
         if (turboLeft > 0) {
@@ -1718,7 +1769,7 @@
         S.dailyClaimed = true;
         confetti(e.clientX || innerWidth / 2, e.clientY || 200, 40);
         chime();
-        toast("Hadiah hari 1: +" + fmt(DAILY[0]) + " koin. Gandakan lewat iklan, atau besok hari 2: +" + fmt(DAILY[1]) + ".");
+        toast("Hadiah harian: +" + fmt(DAILY[0]) + " koin. Gandakan lewat iklan, atau klaim lagi besok.");
         earn(DAILY[0], "daily");
       });
       $("dailyBanner").addEventListener("click", function () { switchTab("tugas"); });
@@ -1736,7 +1787,7 @@
           if (t.goal && !done) {
             var p = Math.min(100, (S.taps / t.goal) * 100);
             html += '<div class="prog"><div class="bar"><i style="width:' + p + '%"></i></div>'
-              + '<div class="n">' + fmt(Math.min(S.taps, t.goal)) + ' / ' + fmt(t.goal) + ' captcha</div></div>';
+              + '<div class="n">' + fmt(Math.min(S.taps, t.goal)) + ' / ' + fmt(t.goal) + ' merge</div></div>';
           }
           html += '</div>'
             + (done
@@ -1794,8 +1845,8 @@
             desc: "+50 energi maksimum (sekarang " + fmt(S.energyMax) + ")", cost: energyCost() },
           { id: "refill", icon: "refill", title: "Refill energi", lvl: null,
             desc: S.refillsLeft > 0
-              ? "Isi penuh sekarang · gratis " + S.refillsLeft + "× lagi hari ini"
-              : "Refill gratis habis · isi penuh via iklan, sisa " + S.energyAdsLeft + "× hari ini",
+              ? "Isi penuh sekarang · gratis " + S.refillsLeft + "× lagi"
+              : "Refill gratis habis · +20 energi via iklan, sisa " + S.energyAdsLeft + "× hari ini",
             cost: 0 }
         ];
         var html = "";
@@ -1816,8 +1867,8 @@
             + '</div>';
           if (r.id === "multitap" || r.id === "energy") {
             html += S.adUpgradeUsed[r.id]
-              ? '<button class="btn ad-alt" disabled>Upgrade gratis via iklan sudah dipakai hari ini</button>'
-              : '<button class="btn ad-alt" data-ad-upgrade="' + r.id + '">Upgrade gratis via iklan · 1× hari ini</button>';
+              ? '<button class="btn ad-alt" disabled>Upgrade gratis via iklan sudah dipakai</button>'
+              : '<button class="btn ad-alt" data-ad-upgrade="' + r.id + '">Upgrade gratis via iklan · sekali pakai</button>';
           }
           html += '</div>';
         });
@@ -1852,11 +1903,11 @@
       function baseReward() { return S.perTap + league().idx * 5; }
       function captchaGain() {
         return baseReward() * comboMult()
-          * (Date.now() < S.turboUntil ? 2 : 1)
+          * (trustedNow() < S.turboUntil ? 2 : 1)
           * (CH && CH.golden ? GOLDEN_MULT : 1);
       }
       function updateCaptchaMeta() {
-        var gain = (25 + S.multitapLvl * 5) * comboMult() * (Date.now() < S.turboUntil ? 2 : 1) * (S.goldenNext ? GOLDEN_MULT : 1);
+        var gain = (25 + S.multitapLvl * 5) * comboMult() * (trustedNow() < S.turboUntil ? 2 : 1) * (S.goldenNext ? GOLDEN_MULT : 1);
         $("captchaReward").textContent = "+" + fmt(gain) + " koin" + (S.goldenNext ? " · emas ×" + GOLDEN_MULT : "");
         $("captchaCard").classList.toggle("golden", !!S.goldenNext);
       }
@@ -1879,8 +1930,8 @@
             && !$("offerOverlay").classList.contains("on")) {
           lastEnergyOffer = Date.now();
           showOffer("Energi habis",
-            "Klaim emas berikutnya butuh " + CAPTCHA_COST + " energi. Tonton satu iklan untuk mengisi energi penuh sekarang juga.",
-            "Tonton iklan · energi penuh",
+            "Klaim emas berikutnya butuh " + CAPTCHA_COST + " energi. Tonton satu iklan untuk +20 energi sekarang juga.",
+            "Tonton iklan · +20 energi",
             function () { adEnergy(); });
         }
         return false;
@@ -2248,6 +2299,7 @@
             return;
           }
           if (opts && opts.onReward) opts.onReward();
+          try { document.dispatchEvent(new Event("rhc-save")); } catch (e) {}
         }).catch(function () {
           adBusy = false;
           toast("Iklan belum tersedia saat ini — coba lagi sebentar lagi.");
@@ -2289,21 +2341,23 @@
           headline: "Iklan kamu<br>di sini",
           claimLabel: "Klaim +" + AD_COIN_REWARD + " koin",
           onReward: function () {
+            if (S.adsLeft < 1) { render(); return; }
             S.adsLeft--;
             rewardFx(AD_COIN_REWARD, "+" + AD_COIN_REWARD + " koin dari iklan. Sisa kuota hari ini: " + S.adsLeft + "×.");
           }
         });
       }
       function adTurbo() {
-        if (Date.now() < S.turboUntil) { toast("Turbo ×2 masih aktif."); return; }
+        if (trustedNow() < S.turboUntil) { toast("Turbo ×2 masih aktif."); return; }
         if (S.turboAdsLeft < 1) { toast("Kuota Turbo via iklan hari ini habis."); return; }
         playAd({
           rewardLabel: "Hadiah: hadiah klaim ×2 selama 60 detik",
           headline: "Turbo ×2",
           claimLabel: "Aktifkan Turbo ×2",
           onReward: function () {
+            if (S.turboAdsLeft < 1 || trustedNow() < S.turboUntil || !timeIsTrusted()) { render(); return; }
             S.turboAdsLeft--;
-            S.turboUntil = Date.now() + 60000;
+            S.turboUntil = trustedNow() + 60000;
             S.turboWasActive = true;
             confetti(innerWidth / 2, innerHeight / 3, 40);
             chime();
@@ -2316,14 +2370,15 @@
         if (S.energy >= S.energyMax) { toast("Energi sudah penuh."); return; }
         if (S.energyAdsLeft < 1) { toast("Kuota isi energi via iklan hari ini habis."); return; }
         playAd({
-          rewardLabel: "Hadiah: energi terisi penuh",
-          headline: "Energi penuh",
-          claimLabel: "Isi energi penuh",
+          rewardLabel: "Hadiah: +20 energi",
+          headline: "+20 energi",
+          claimLabel: "Klaim +20 energi",
           onReward: function () {
+            if (S.energyAdsLeft < 1) { render(); return; }
             S.energyAdsLeft--;
             S.energy = Math.min(S.energyMax, S.energy + 20);
             chime();
-            toast("Energi penuh. Sisa isi via iklan: " + S.energyAdsLeft + "× hari ini.");
+            toast("+20 energi masuk. Sisa isi via iklan: " + S.energyAdsLeft + "× hari ini.");
             render();
           }
         });
@@ -2335,6 +2390,7 @@
           headline: "Peti harian",
           claimLabel: "Buka petinya",
           onReward: function () {
+            if (S.chestAdsLeft < 1) { render(); return; }
             S.chestAdsLeft--;
             var pool = [25, 25, 25, 50, 50, 50, 50, 75, 75, 100];
             var amount = pool[Math.floor(Math.random() * pool.length)];
@@ -2351,19 +2407,15 @@
           headline: "Klaim emas ×" + GOLDEN_MULT,
           claimLabel: "Aktifkan klaim emas",
           onReward: function () {
+            if (S.goldenAdsLeft < 1 || S.goldenNext) { render(); return; }
             S.goldenAdsLeft--;
+            S.goldenNext = true;
             confetti(innerWidth / 2, innerHeight / 3, 44);
             chime();
-            if (CH && CH.locked) {
-              S.goldenNext = true;
-              toast("Klaim emas ×" + GOLDEN_MULT + " siap untuk klaim berikutnya.");
-              render();
-            } else {
-              toast("Klaim emas aktif — klaim ini berhadiah ×" + GOLDEN_MULT + ".");
-              switchTab("tap");
-              newChallenge(true);
-              render();
-            }
+            toast("Klaim emas ×" + GOLDEN_MULT + " siap untuk klaim berikutnya.");
+            switchTab("tap");
+            newChallenge();
+            render();
           }
         });
       }
@@ -2375,19 +2427,21 @@
           headline: "Hadiah ×2",
           claimLabel: "Klaim +" + fmt(DAILY[0]) + " koin",
           onReward: function () {
+            if (!S.dailyClaimed || S.dailyDoubleUsed) { render(); return; }
             S.dailyDoubleUsed = true;
             rewardFx(DAILY[0], "Hadiah harian digandakan lewat iklan: +" + fmt(DAILY[0]) + " koin.");
           }
         });
       }
       function adUpgrade(id) {
-        if (S.adUpgradeUsed[id]) { toast("Upgrade gratis via iklan sudah dipakai hari ini."); return; }
+        if (S.adUpgradeUsed[id]) { toast("Upgrade gratis via iklan sudah dipakai."); return; }
         var name = id === "multitap" ? "Hadiah klaim emas" : "Batas energi";
         playAd({
           rewardLabel: "Hadiah: upgrade " + name + " gratis 1 level",
           headline: "Upgrade gratis",
           claimLabel: "Naikkan " + name,
           onReward: function () {
+            if (S.adUpgradeUsed[id]) { render(); return; }
             S.adUpgradeUsed[id] = true;
             if (id === "multitap") {
               S.multitapLvl++; S.perTap += 2;
@@ -2409,6 +2463,7 @@
           headline: "Bonus teman ×2",
           claimLabel: "Aktifkan bonus ×2",
           onReward: function () {
+            if (S.refDouble) { render(); return; }
             S.refDouble = true;
             confetti(innerWidth / 2, innerHeight / 3, 40);
             chime();
@@ -2423,7 +2478,8 @@
           headline: "Peti emas",
           claimLabel: "Klaim +" + fmt(amount) + " koin",
           onReward: function () {
-            S.goldenChestLeft = Math.max(0,(S.goldenChestLeft||0)-1);
+            if ((S.goldenChestLeft||0) < 1) { render(); return; }
+            S.goldenChestLeft--;
             rewardFx(amount, "Peti emas terbuka: +" + fmt(amount) + " koin.");
           }
         });
@@ -2434,6 +2490,7 @@
           headline: "Bonus liga",
           claimLabel: "Klaim +" + fmt(amount) + " koin",
           onReward: function () {
+            if (S.leagueBonusUsed[idx]) { render(); return; }
             S.leagueBonusUsed[idx] = true;
             rewardFx(amount, "Bonus liga diklaim lewat iklan: +" + fmt(amount) + " koin.");
           }
@@ -2467,7 +2524,7 @@
 
       /* turbo expiry ticker */
       setInterval(function () {
-        var now = Date.now();
+        var now = trustedNow();
         if (S.turboWasActive && now >= S.turboUntil) {
           S.turboWasActive = false;
           toast("Turbo ×2 selesai. Aktifkan lagi lewat iklan kalau mau.");
@@ -2503,7 +2560,7 @@
       }
       function stakeAccrued(st, now) {
         var plan = PLANS[st.plan];
-        now = now || Date.now();
+        now = now || trustedNow();
         var until = plan.durMs > 0 ? Math.min(now, st.start + plan.durMs) : now;
         var elapsedDays = Math.max(0, until - st.start) / 86400000;
         var gross = st.principal * st.apy * elapsedDays / 365;
@@ -2511,7 +2568,7 @@
       }
       function stakeMature(st, now) {
         var plan = PLANS[st.plan];
-        return plan.durMs === 0 || (now || Date.now()) - st.start >= plan.durMs;
+        return plan.durMs === 0 || (now || trustedNow()) - st.start >= plan.durMs;
       }
       function stakeAmountVal() {
         var v = parseInt(($("stakeAmount").value || "").replace(/[^0-9]/g, ""), 10);
@@ -2537,7 +2594,7 @@
           : "Tonton iklan: +10% APY untuk staking berikutnya";
       }
       function renderStaking() {
-        var now = Date.now();
+        var now = trustedNow();
         var accrued = S.stakes.reduce(function (a, st) { return a + stakeAccrued(st, now); }, 0);
         $("usdBalance").textContent = fmtUSD(S.usd);
         $("usdConverted").textContent = S.convertedCoins > 0
@@ -2555,7 +2612,7 @@
         renderStakeList(now);
       }
       function renderStakeList(now) {
-        now = now || Date.now();
+        now = now || trustedNow();
         if (!S.stakes.length) {
           $("stakeList").innerHTML = '<div class="card" style="text-align:center;color:var(--muted);'
             + 'font-weight:600;font-size:14px;line-height:1.55">Belum ada staking aktif.<br>'
@@ -2620,18 +2677,20 @@
         });
       }
       function claimStakeYield(id) {
+        if (!timeIsTrusted()) { toast("Waktu server belum tersambung — coba lagi sebentar lagi."); return; }
         var st = S.stakes.filter(function (x) { return x.id === id; })[0];
         if (!st) return;
         if (!stakeMature(st)) { toast("Masih terkunci — hasil staking bisa diklaim setelah masa kuncinya selesai."); return; }
         var amount = Math.floor(stakeAccrued(st));
         if (amount < 1) { toast("Hasil staking belum mencapai 1 koin — tunggu sebentar."); return; }
         st.claimedTotal = (st.claimedTotal || 0) + amount;
-        st.claimed = 0; st.yieldBank = 0; st.lastTick = Date.now();
+        st.claimed = 0; st.yieldBank = 0; st.lastTick = trustedNow();
         earn(amount, "staking");
         if (window.RHCAnim) RHCAnim.stakeClaim();
         toast("Hasil staking diklaim: +" + fmt(amount) + " koin masuk saldo.");
       }
       function partialClaimStake(id) {
+        if (!timeIsTrusted()) { toast("Waktu server belum tersambung — coba lagi sebentar lagi."); return; }
         var st = S.stakes.filter(function (x) { return x.id === id; })[0];
         if (!st) return;
         if (!stakeMature(st)) { toast("Masih terkunci — tunggu masa kuncinya selesai."); return; }
@@ -2648,8 +2707,8 @@
           S.stakes = S.stakes.filter(function (x) { return x.id !== id; });
         } else {
           st.principal = remaining;
-          st.start = Date.now(); st.claimedTotal = 0;
-          st.claimed = 0; st.yieldBank = 0; st.lastTick = Date.now();
+          st.start = trustedNow(); st.claimedTotal = 0;
+          st.claimed = 0; st.yieldBank = 0; st.lastTick = trustedNow();
         }
         confetti(innerWidth / 2, innerHeight / 3, 40);
         chime();
@@ -2659,6 +2718,7 @@
           + (remaining >= 1 ? " Sisa " + fmt(remaining) + " koin tetap staking." : " Staking selesai."));
       }
       function convertStake(id) {
+        if (!timeIsTrusted()) { toast("Waktu server belum tersambung — coba lagi sebentar lagi."); return; }
         var st = S.stakes.filter(function (x) { return x.id === id; })[0];
         if (!st) return;
         if (!stakeMature(st)) { toast("Masih terkunci — tunggu masa kuncinya selesai."); return; }
@@ -2675,6 +2735,7 @@
       }
       /* staking is ad-gated: coins lock only after the rewarded ad completes */
       function startStaking() {
+        if (!timeIsTrusted()) { toast("Waktu server belum tersambung — coba lagi sebentar lagi."); return; }
         var amount = stakeAmountVal(), plan = PLANS[selectedPlan];
         if (amount < 50) { toast("Minimal staking 50 koin."); return; }
         if (amount > S.points) {
@@ -2692,7 +2753,7 @@
             S.points -= amount; txLog(-amount, "stake");
             S.stakes.unshift({
               id: ++S.stakeSeq, principal: amount, plan: planKey, apy: apy,
-              start: Date.now(), claimed: 0
+              start: trustedNow(), claimed: 0
             });
             if (S.apyBoostNext) S.apyBoostNext = false;
             $("stakeAmount").value = "";
@@ -2713,6 +2774,7 @@
           headline: "APY +10%",
           claimLabel: "Aktifkan +10% APY",
           onReward: function () {
+            if (S.apyBoostNext) { render(); return; }
             S.apyBoostNext = true;
             confetti(innerWidth / 2, innerHeight / 3, 40);
             chime();
@@ -2875,7 +2937,9 @@
           headline: isDouble ? "Bonus kemenangan" : "Taruhan kembali",
           claimLabel: "Klaim +" + fmt(amount) + " koin",
           onReward: function () {
-            S.gameAdsLeft = Math.max(0,(S.gameAdsLeft||0)-1);
+            if ((S.gameAdsLeft||0) < 1 || !(G.pendingDouble || G.pendingRecover)) { render(); return; }
+            amount = G.pendingDouble || G.pendingRecover;
+            S.gameAdsLeft--;
             G.pendingDouble = 0; G.pendingRecover = 0;
             G.profit += amount;
             G.lastResultDesc = (G.lastResultDesc || "") + " Bonus iklan +" + fmt(amount) + " koin sudah masuk saldo.";
@@ -3284,7 +3348,7 @@
           rewardLabel: "Hadiah: tiket Bongkar Brankas gratis (senilai 25 koin)",
           headline: "Tiket brankas gratis",
           claimLabel: "Ambil tiket & main",
-          onReward: function () { S.safeFreeLeft = Math.max(0,(S.safeFreeLeft||0)-1); startSafe(true); }
+          onReward: function () { if (G.active || (S.safeFreeLeft||0) < 1) { render(); return; } S.safeFreeLeft--; startSafe(true); }
         });
       });
       $("safeRevealBtn").addEventListener("click", function () {
@@ -3295,7 +3359,7 @@
           headline: "Tonton iklan sponsor",
           claimLabel: "Buka 1 digit",
           onReward: function () {
-            if (!SF.running || SF.revealed >= 8) return;
+            if (!SF.running || SF.revealed >= 8 || S.adsLeft < 1) return;
             S.adsLeft--;
             SF.revealed++;
             renderSafeCode();
@@ -3445,8 +3509,16 @@
         ["1 klaim emas = 10 energi · +1/detik", "1 gold claim = 10 energy · +1/sec", "1 reclamo de oro = 10 de energía · +1/seg", "1 resgate de ouro = 10 de energia · +1/seg", "1 слиянийа = 10 энергии · +1/сек", "1 merge = 10 enerji · +1/sn"],
         ["Iklan", "Ad", "Anuncio", "Anúncio", "Реклама", "Reklam"],
         ["Energi penuh", "Full energy", "Energía llena", "Energia cheia", "Полная энергия", "Enerji dolu"],
+        ["Waktu server belum tersambung — coba lagi sebentar lagi.", "Server time not connected yet — try again in a moment.", "La hora del servidor aún no está conectada: inténtalo en un momento.", "A hora do servidor ainda não conectou — tente novamente em instantes.", "Время сервера ещё не подключено — попробуйте чуть позже.", "Sunucu saati henüz bağlanmadı — birazdan tekrar dene."],
+        ["+20 energi", "+20 energy", "+20 de energía", "+20 de energia", "+20 энергии", "+20 enerji"],
+        ["Hadiah: +20 energi", "Reward: +20 energy", "Recompensa: +20 de energía", "Recompensa: +20 de energia", "Награда: +20 энергии", "Ödül: +20 enerji"],
+        ["Klaim +20 energi", "Claim +20 energy", "Reclamar +20 de energía", "Resgatar +20 de energia", "Получить +20 энергии", "+20 enerji al"],
+        ["Tonton iklan · +20 energi", "Watch ad · +20 energy", "Ver anuncio · +20 de energía", "Assistir anúncio · +20 de energia", "Смотреть рекламу · +20 энергии", "Reklam izle · +20 enerji"],
+        ["Upgrade gratis via iklan sudah dipakai", "Free ad upgrade already used", "La mejora gratis con anuncio ya se usó", "O upgrade grátis com anúncio já foi usado", "Бесплатное улучшение через рекламу уже использовано", "Reklamla ücretsiz yükseltme kullanıldı"],
+        ["Upgrade gratis via iklan · sekali pakai", "Free upgrade via ad · one-time", "Mejora gratis con anuncio · una vez", "Upgrade grátis com anúncio · uma vez", "Бесплатное улучшение через рекламу · один раз", "Reklamla ücretsiz yükseltme · tek seferlik"],
         ["Gabungkan koin perunggu jadi perak, perak jadi emas, lalu dua emas diklaim +25 koin. Kurs 1.000 koin = $1.", "Solve merges to mint coins. 1.000 coins = $1. Answer correctly in a row for combo, and do not miss the golden chest when it appears.", "Resuelve merges para crear monedas. Como requiere esfuerzo, las monedas valen más: 1.000 monedas = $1. Responde bien seguido para el combo y no pierdas el cofre dorado cuando aparezca.", "Resolva merges para criar moedas. Como exige esforço, as moedas valem mais: 1.000 moedas = $1. Responda certo em sequência para o combo e não perca o baú dourado quando aparecer.", "Решайте слиянийи, чтобы получать монеты. Так как это требует усилий, монеты дороже: 1.000 монет = $1. Отвечайте верно подряд для combo и не пропустите золотой сундук.", "Coin kazanmak için merge çöz. Emek gerektiği için coin 000 coin = $1. Combo için üst üste doğru cevap ver ve altın sandığı kaçırma."],
         ["Energi kurang untuk klaim emas berikutnya — isi lewat iklan di bawah, refill di Boost, atau tunggu terisi (+1/detik).", "Not enough energy for the next gold claim — refill with an ad below, in Boost, or wait (+1/sec).", "Energía insuficiente para el siguiente merge: recarga con un anuncio abajo, en Boost, o espera (+1/seg).", "Energia insuficiente para o próximo merge: recarregue com um anúncio abaixo, no Boost, ou espere (+1/seg).", "Не хватает энергии для следующей слиянийи — пополните через рекламу ниже, в Boost, или подождите (+1/сек).", "Sonraki merge için enerji yetersiz — aşağıdaki reklamla, Boost ile doldur veya bekle (+1/sn)."],
+        ["Energi kurang untuk klaim emas berikutnya — isi lewat iklan di bawah, refill di Boost, atau tunggu terisi (+1 per 10 detik).", "Not enough energy for the next gold claim — refill with an ad below, in Boost, or wait (+1 per 10 sec).", "Energía insuficiente para el siguiente merge: recarga con un anuncio abajo, en Boost, o espera (+1 cada 10 seg).", "Energia insuficiente para o próximo merge: recarregue com um anúncio abaixo, no Boost, ou espere (+1 a cada 10 seg).", "Не хватает энергии для следующей слиянийи — пополните через рекламу ниже, в Boost, или подождите (+1 каждые 10 сек).", "Sonraki merge için enerji yetersiz — aşağıdaki reklamla, Boost ile doldur veya bekle (10 sn'de +1)."],
         ["Koinmu bisa dimainkan", "Your coins can be played", "Tus monedas se pueden jugar", "Suas moedas podem ser jogadas", "Монетами можно играть", "Coinlerinle oynayabilirsin"],
         ["Menara Koin, Bull Run, Tepat Jam 12, Bongkar Brankas — taruhan dari saldo, menang sampai ×248.", "Menara Koin, Bull Run, Tepat Jam 12, Bongkar Brankas — bet from your balance, win up to ×248.", "Menara Koin, Bull Run, Tepat Jam 12, Bongkar Brankas — apuesta desde tu saldo, gana hasta ×248.", "Menara Koin, Bull Run, Tepat Jam 12, Bongkar Brankas — aposte do seu saldo, ganhe até ×248.", "Menara Koin, Bull Run, Tepat Jam 12, Bongkar Brankas — ставка с баланса, выигрыш до ×248.", "Menara Koin, Bull Run, Tepat Jam 12, Bongkar Brankas — bakiyenden bahis yap, ×248 kadar kazan."],
         ["Main", "Play", "Jugar", "Jogar", "Играть", "Oyna"],
@@ -3768,6 +3840,11 @@
         [/^Isinya \+([\d.,]+) koin\. Tonton satu iklan untuk membuka peti ini\.$/, "Inside: +$1 coins. Watch one ad to open this chest.", "Dentro: +$1 monedas. Mira un anuncio para abrir este cofre.", "Dentro: +$1 moedas. Assista a um anúncio para abrir este baú.", "Внутри +$1 монет. Посмотрите одну рекламу, чтобы открыть сундук.", "İçinde +$1 coin var. Bu sandığı açmak için bir reklam izle."],
         [/^\+100 koin dari iklan\. Sisa kuota hari ini: (\d+)×\.$/, "+100 coins from the ad. Quota left today: $1×.", "+100 monedas del anuncio. Cuota restante hoy: $1×.", "+100 moedas do anúncio. Cota restante hoje: $1×.", "+100 монет за рекламу. Лимит на сегодня: $1×.", "Reklamdan +100 coin. Bugünkü kota kaldı: $1×."],
         [/^Energi penuh\. Sisa isi via iklan: (\d+)× hari ini\.$/, "Energy full. Ad refills left: $1× today.", "Energía llena. Recargas con anuncio restantes: $1× hoy.", "Energia cheia. Recargas com anúncio restantes: $1× hoje.", "Энергия полная. Пополнений через рекламу осталось: $1× сегодня.", "Enerji dolu. Reklamla doldurma kaldı: bugün $1×."],
+        [/^\+20 energi masuk\. Sisa isi via iklan: (\d+)× hari ini\.$/, "+20 energy added. Ad refills left: $1× today.", "+20 de energía añadida. Recargas con anuncio restantes: $1× hoy.", "+20 de energia adicionada. Recargas com anúncio restantes: $1× hoje.", "+20 энергии добавлено. Пополнений через рекламу осталось: $1× сегодня.", "+20 enerji eklendi. Reklamla doldurma kaldı: bugün $1×."],
+        [/^Hadiah harian: \+([\d.,]+) koin\. Gandakan lewat iklan, atau klaim lagi besok\.$/, "Daily reward: +$1 coins. Double it with an ad, or claim again tomorrow.", "Recompensa diaria: +$1 monedas. Duplícala con un anuncio o reclámala mañana.", "Recompensa diária: +$1 moedas. Dobre com um anúncio ou resgate amanhã.", "Ежедневная награда: +$1 монет. Удвойте через рекламу или получите завтра.", "Günlük ödül: +$1 coin. Reklamla ikiye katla veya yarın tekrar al."],
+        [/^Isi penuh sekarang · gratis (\d+)× lagi$/, "Fill up now · $1 free left", "Llenar ahora · quedan $1 gratis", "Encher agora · restam $1 grátis", "Заполнить сейчас · осталось $1 бесплатно", "Şimdi doldur · $1 ücretsiz kaldı"],
+        [/^Refill gratis habis · \+20 energi via iklan, sisa (\d+)× hari ini$/, "Free refills gone · +20 energy via ad, $1× left today", "Recargas gratis agotadas · +20 de energía con anuncio, quedan $1× hoy", "Recargas grátis acabaram · +20 de energia com anúncio, restam $1× hoje", "Бесплатные пополнения закончились · +20 энергии через рекламу, осталось $1× сегодня", "Ücretsiz refill bitti · reklamla +20 enerji, bugün $1× kaldı"],
+        [/^1 klaim emas = 10 energi · \+1 per 10 detik$/, "1 gold claim = 10 energy · +1 per 10 sec", "1 reclamo de oro = 10 de energía · +1 cada 10 seg", "1 resgate de ouro = 10 de energia · +1 a cada 10 seg", "1 слиянийа = 10 энергии · +1 каждые 10 сек", "1 merge = 10 enerji · 10 sn'de +1"],
         [/^Peti terakhir berisi \+([\d.,]+) koin\.$/, "Last chest held +$1 coins.", "El último cofre tenía +$1 monedas.", "O último baú tinha +$1 moedas.", "В последнем сундуке было +$1 монет.", "Son sandıkta +$1 coin vardı."],
         [/^Peti harian terbuka: \+([\d.,]+) koin\. Sisa peti: (\d+)×\.$/, "Daily chest opened: +$1 coins. Chests left: $2×.", "Cofre diario abierto: +$1 monedas. Cofres restantes: $2×.", "Baú diário aberto: +$1 moedas. Baús restantes: $2×.", "Ежедневный сундук открыт: +$1 монет. Сундуков осталось: $2×.", "Günlük sandık açıldı: +$1 coin. Sandık kaldı: $2×."],
         [/^Hadiah: klaim emas ×(\d+) berikutnya$/, "Reward: next gold claim ×$1", "Recompensa: siguiente merge dorado ×$1", "Recompensa: próximo merge dourado ×$1", "Награда: следующая золотая слиянийа ×$1", "Ödül: sonraki altın merge ×$1"],
@@ -4058,6 +4135,7 @@
         if(mergeBusy) return;
         var coin=cell.firstChild; if(!coin) return;
         var v=+coin.getAttribute("data-v");
+        if(v<0 || S.mergeBoard[i]!==v) return;
         if(mergeSel && mergeSel.i===i){ coin.classList.remove("sel"); mergeSel=null; return; }
         if(mergeSel && mergeSel.v!==v){
           coin.animate([{transform:"translateX(0)"},{transform:"translateX(-6px)"},{transform:"translateX(6px)"},{transform:"translateX(0)"}],{duration:260});
@@ -4088,13 +4166,15 @@
             confetti(r.left+r.width/2,r.top+r.height/2,16);
             blip(880,0.12,"triangle",0.06);
           } else {
-            /* emas + emas: klaim */
+            /* emas + emas: klaim — kedua emas langsung terpakai di papan,
+               sel target tidak bisa dipakai ulang selama animasi klaim */
+            S.mergeBoard[i]=0;
             S.energy=Math.max(0,S.energy-CAPTCHA_COST);
-            var gain=(25+S.multitapLvl*5)*comboMult()*(Date.now()<S.turboUntil?2:1)*(S.goldenNext?GOLDEN_MULT:1);
+            var gain=(25+S.multitapLvl*5)*comboMult()*(trustedNow()<S.turboUntil?2:1)*(S.goldenNext?GOLDEN_MULT:1);
             S.goldenNext=false;
             S.combo=0; S.taps++;
             cell.innerHTML=mergeCoinHTML(2);
-            var cc=cell.firstChild;
+            var cc=cell.firstChild; cc.setAttribute("data-v","-1");
             setFeedback("Koin emas diklaim: +"+fmt(gain)+" koin masuk saldo!","ok");
             var r2=cell.getBoundingClientRect();
             confetti(r2.left+r2.width/2,r2.top+r2.height/2,44); chime();
@@ -4131,15 +4211,18 @@
       var myRef="https://t.me/RealHumanCoinBot/Play?startapp=ref_"+user.id;
       try{ window.REF=myRef; var ru=document.getElementById("refUrl"); if(ru) ru.textContent=myRef.replace("https://",""); }catch(e){}
       function headers(extra){ var x={"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":"application/json"}; if(extra)for(var k in extra)x[k]=extra[k]; return x; }
-      var loaded=false, saving=false;
+      var loaded=false, saving=false, saveQueued=false;
       function save(){
-        if(!loaded||saving) return; saving=true;
+        if(!loaded) return;
+        if(saving){ saveQueued=true; return; }
+        saving=true;
         var body={telegram_id:user.id,username:user.username||null,first_name:user.first_name||null,
           coins:S.points,dollar:S.usd,staked:stakedTotal(),state:S,updated_at:new Date().toISOString()};
         if(refBy) body.referred_by=refBy;
         fetch(SB+"/rest/v1/players?on_conflict=telegram_id",{method:"POST",keepalive:true,
           headers:headers({"Prefer":"resolution=merge-duplicates"}),body:JSON.stringify(body)})
-          .then(function(){saving=false;}).catch(function(){saving=false;});
+          .then(function(){saving=false; if(saveQueued){saveQueued=false; save();}})
+          .catch(function(){saving=false; if(saveQueued){saveQueued=false; save();}});
       }
       fetch(SB+"/rest/v1/players?telegram_id=eq."+user.id+"&select=*",{headers:headers()})
         .then(function(r){return r.json();})
@@ -4147,17 +4230,19 @@
           if(rows&&rows[0]&&rows[0].state){
             var st=rows[0].state;
             for(var k in st){ S[k]=st[k]; }
-            if(rows[0].referred_by) refBy=rows[0].referred_by;
+            refBy=rows[0].referred_by||null;
             try{ render(); }catch(e){}
           } else if(refBy){
-            // pemain baru lewat referral: modal awal +100, pengundang +1.000
-            S.points+=100; if(Array.isArray(S.txHistory)) S.txHistory.unshift({t:Date.now(),amount:100,label:"Bonus referral"}); else S.txHistory=[{t:Date.now(),amount:100,label:"Bonus referral"}];
+            // pemain baru lewat referral: modal awal +100, pengundang +1.000,
+            // hanya jika pengundang benar-benar terdaftar
             fetch(SB+"/rest/v1/players?telegram_id=eq."+refBy+"&select=coins,state",{headers:headers()})
               .then(function(r){return r.json();}).then(function(rr){
-                if(rr&&rr[0]){ var st2=rr[0].state||{}; st2.points=(st2.points||0)+1000; if(!Array.isArray(st2.txHistory)) st2.txHistory=[]; st2.txHistory.unshift({t:Date.now(),amount:1000,label:"Bonus referral"}); if(st2.refDouble){ st2.refDouble=false; S.points+=100; }
+                if(rr&&rr[0]){ var st2=rr[0].state||{}; st2.points=(st2.points||0)+1000; if(!Array.isArray(st2.txHistory)) st2.txHistory=[]; st2.txHistory.unshift({t:Date.now(),amount:1000,label:"Bonus referral"});
+                  var extra=st2.refDouble?100:0; if(st2.refDouble) st2.refDouble=false;
                   fetch(SB+"/rest/v1/players?telegram_id=eq."+refBy,{method:"PATCH",headers:headers(),
-                    body:JSON.stringify({coins:st2.points,state:st2,updated_at:new Date().toISOString()})}).catch(function(){});
-                }}).catch(function(){});
+                    body:JSON.stringify({coins:st2.points,state:st2,updated_at:new Date().toISOString()})})
+                    .then(function(pr){ if(pr&&pr.ok){ S.points+=100+extra; if(Array.isArray(S.txHistory)) S.txHistory.unshift({t:Date.now(),amount:100+extra,label:"Bonus referral"}); else S.txHistory=[{t:Date.now(),amount:100+extra,label:"Bonus referral"}]; try{render();}catch(e){} save(); } }).catch(function(){});
+                } else { refBy=null; }}).catch(function(){});
           }
           /* Penyesuaian saldo hasil celah brankas/staking (2 Jan 2027):
              total aset dibatasi plafon saldo sah; selisihnya dihilangkan
@@ -4187,7 +4272,7 @@
           loaded=true; save();
           function updateRefCount(){ fetch(SB+"/rest/v1/players?referred_by=eq."+user.id+"&select=telegram_id,coins,updated_at,state",{headers:headers()}).then(function(r){return r.json();}).then(function(rr){ if(Array.isArray(rr)){ var n=rr.length; var rn=document.getElementById("refNum"); if(rn) rn.textContent=n; var rc=document.getElementById("refCount"); var aktif=rr.filter(function(x){return x.state&&x.state.taps>0;}).length; var hariIni=rr.filter(function(x){return x.updated_at&&x.updated_at.slice(0,10)===new Date().toISOString().slice(0,10);}).length; if(rc) rc.textContent=n>0?(n+" bergabung · "+aktif+" aktif main merge · "+hariIni+" aktif hari ini."):"Belum ada — bagikan link di atas untuk mulai."; } }).catch(function(){}); }
           updateRefCount(); setInterval(updateRefCount,30000);
-          setInterval(save,3000); document.addEventListener("click",function(){setTimeout(save,400);},true);
+          setInterval(save,3000); document.addEventListener("click",function(){setTimeout(save,400);},true); document.addEventListener("rhc-save",save);
           document.addEventListener("visibilitychange",function(){ if(document.hidden) save(); });
           window.addEventListener("pagehide",save);
         }).catch(function(){ loaded=true; setInterval(save,3000); document.addEventListener("click",function(){setTimeout(save,400);},true); });
@@ -4220,6 +4305,6 @@
       }catch(e){}
     })();
     </script>
-  <!-- rhc-deploy-20270102-brankas-rahasia -->
+  <!-- rhc-deploy-20270102-audit-celah -->
   </body>
 </html>
