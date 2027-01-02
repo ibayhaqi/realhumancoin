@@ -21,13 +21,15 @@ h1{font-size:22px;margin:0}
 #tabs{display:flex;gap:8px;padding:6px 14px 2px}
 .tab{flex:1;border:0;border-radius:999px;padding:12px;font-size:15px;font-weight:700;cursor:pointer;background:#eef6f4;color:var(--muted)}
 .tab.active{background:var(--mint);color:#fff}
+#renameGrpIn{width:100%;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;font-size:15px;margin:6px 0 10px}
 #groupNameIn{width:100%;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;font-size:15px;margin:6px 0 10px}
 .linkbox{word-break:break-all;font-size:12.5px;background:#f4faf8;border:1px dashed #bfe6da;border-radius:12px;padding:10px;color:#166e5a}
 .qrbox{display:flex;justify-content:center;padding:12px;background:#fff;border-radius:16px;margin:10px 0}
 .qrbox img,.qrbox canvas{max-width:220px;height:auto}
 .msg .sender{font-size:12px;font-weight:700;color:var(--mint-d);margin-bottom:2px}
 #membersBar{padding:7px 14px;background:#f4faf8;font-size:12.5px;color:var(--muted);border-bottom:1px solid var(--line);display:none}
-#inviteGrpBtn{margin-left:auto;border:0;background:var(--coral);color:#fff;width:42px;height:42px;border-radius:50%;font-size:19px;cursor:pointer;display:none}
+#editGrpBtn{margin-left:auto;border:0;background:var(--mint);color:#fff;width:42px;height:42px;border-radius:50%;font-size:18px;cursor:pointer;display:none}
+#inviteGrpBtn{border:0;background:var(--coral);color:#fff;width:42px;height:42px;border-radius:50%;font-size:19px;cursor:pointer;display:none}
 #meBox{margin-left:auto;text-align:right;font-size:12.5px;color:var(--muted)}
 #meBox b{color:var(--ink);font-size:14px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#c9d6d3;vertical-align:middle}
@@ -142,6 +144,7 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
         <button id="backBtn">←</button>
         <div class="avatar" id="chatAvatar">🐾</div>
         <div><div id="chatName">Teman</div><div id="chatStatus">menyambung…</div></div>
+        <button id="editGrpBtn" title="Edit nama grup">✏️</button>
         <button id="inviteGrpBtn" title="Undangan grup">🎟️</button>
         <button id="callBtn" title="Telpon suara">📞</button>
       </div>
@@ -190,6 +193,17 @@ main{flex:1;overflow:hidden;display:flex;flex-direction:column}
     </div>
   </div>
 </div>
+<div class="overlay" id="renameGrpModal">
+  <div class="sheet">
+    <div class="big">👥✏️</div>
+    <h2>Edit nama grup</h2>
+    <input id="renameGrpIn" maxlength="40" placeholder="Nama grup baru">
+    <div class="btnrow" style="justify-content:center">
+      <button class="btn coral" id="renameGrpSaveBtn">💾 Simpan</button>
+      <button class="btn ghost" id="renameGrpCancelBtn">Batal</button>
+    </div>
+  </div>
+</div>
 <audio id="remoteAudio" autoplay></audio>
 <div id="toast"></div>
 
@@ -210,7 +224,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
 <script>
 (function(){
 "use strict";
-var APP_VERSION="v2027.01.01-6";
+var APP_VERSION="v2027.01.02-1";
 var $=function(id){return document.getElementById(id)};
 function toast(t){var e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(function(){e.classList.remove("show")},2600)}
 function showNotice(t){var e=$("notice");e.textContent=t;e.style.display="block"}
@@ -235,13 +249,13 @@ if(params.get("adopt")&&params.get("adopt")!==myId){
   try{history.replaceState(null,"",location.pathname)}catch(e){}
 }
 var inviteId=params.get("invite"), inviteFrom=params.get("from")||"";
-var inviteGroup=params.get("grup"), inviteGroupName=params.get("gname")||"";
+var inviteGroup=params.get("grup"), inviteGroupName=params.get("gname")||"", inviteGroupTs=parseInt(params.get("gts")||"0",10)||0;
 var ownInvite=(inviteId===myId);if(ownInvite)inviteId=null;
 
 function extraParams(){return (params.get("broker")?"&broker="+encodeURIComponent(params.get("broker")):"")+(params.get("mqtt")?"&mqtt="+encodeURIComponent(params.get("mqtt")):"")}
 function appBase(){return isTest?location.origin+location.pathname:CANON}
 function inviteUrl(){return appBase()+"?invite="+encodeURIComponent(myId)+(myName?"&from="+encodeURIComponent(myName):"")+extraParams()}
-function groupInviteUrl(gid){var g=groups[gid];return appBase()+"?grup="+encodeURIComponent(gid)+"&gname="+encodeURIComponent(g?g.name:"Grup")+(myName?"&from="+encodeURIComponent(myName):"")+extraParams()}
+function groupInviteUrl(gid){var g=groups[gid];return appBase()+"?grup="+encodeURIComponent(gid)+"&gname="+encodeURIComponent(g?g.name:"Grup")+"&gts="+((g&&g.nameTs)||0)+(myName?"&from="+encodeURIComponent(myName):"")+extraParams()}
 
 /* ---------- data lokal ---------- */
 function load(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
@@ -449,7 +463,7 @@ function renderContacts(){
 /* ---------- UI: chat ---------- */
 function openChat(id){
   activePeer=id;activeGroup=null;
-  $("callBtn").style.display="";$("inviteGrpBtn").style.display="none";$("membersBar").style.display="none";
+  $("callBtn").style.display="";$("inviteGrpBtn").style.display="none";$("editGrpBtn").style.display="none";$("membersBar").style.display="none";
   $("home").style.display="none";$("chatView").style.display="flex";
   $("chatName").textContent=contacts[id]?contacts[id].name:"Teman";
   $("chatAvatar").textContent=faceFor(id);
@@ -628,9 +642,9 @@ function switchTab(which){
 $("tabPribadi").onclick=function(){switchTab("pribadi")};
 $("tabGrup").onclick=function(){switchTab("grup");renderGroups()};
 $("tabUndang").onclick=function(){switchTab("undang");renderInvite()};
-function joinGroup(gid,name){
-  if(!groups[gid])groups[gid]={name:name||"Grup",last:Date.now()};
-  else if(name)groups[gid].name=name;
+function joinGroup(gid,name,gts){
+  if(!groups[gid])groups[gid]={name:name||"Grup",nameTs:gts||Date.now(),last:Date.now()};
+  else if(name&&(gts||0)>(groups[gid].nameTs||0)){groups[gid].name=name;groups[gid].nameTs=gts}
   groups[gid].last=Date.now();persist();renderGroups();mqttSubscribeGroup(gid);mqttSubscribe("chatku/v2/grupbox/"+gid+"/+");groupPing(gid);
 }
 $("createGroupBtn").onclick=function(){
@@ -661,7 +675,7 @@ function openGroup(gid){
   $("home").style.display="none";$("chatView").style.display="flex";
   $("chatName").textContent=groups[gid]?groups[gid].name:"Grup";
   $("chatAvatar").textContent="👥";
-  $("callBtn").style.display="none";$("inviteGrpBtn").style.display="block";
+  $("callBtn").style.display="none";$("inviteGrpBtn").style.display="block";$("editGrpBtn").style.display="block";
   $("membersBar").style.display="block";
   $("msgs").innerHTML="";
   (history["grup:"+gid]||[]).forEach(function(m){appendMsgEl(m)});
@@ -675,12 +689,12 @@ function updateGroupStatus(){
   $("membersBar").textContent="👥 Online: "+names.join(", ");
   renderGroups();
 }
-function groupPing(gid){if(gid){mqttSendTopic("chatku/v1/grup-"+gid,{t:"gping",gid:gid,name:myName});sbPublishGroup(gid,(goutbox[gid]||[]).slice(-20))}}
+function groupPing(gid){if(gid){var g=groups[gid]||{};mqttSendTopic("chatku/v1/grup-"+gid,{t:"gping",gid:gid,name:myName,gname:g.name,gts:g.nameTs||0});sbPublishGroup(gid,(goutbox[gid]||[]).slice(-20))}}
 function publishGroupBox(gid){
   var msgs=(goutbox[gid]||[]).slice(-20);
   var topic="chatku/v2/grupbox/"+gid+"/"+myId;
   if(!msgs.length){mqttSendTopic(topic,null,true);return}
-  mqttSendTopic(topic,{t:"gmailbox",gid:gid,name:myName,msgs:msgs},true);sbPublishGroup(gid,msgs);
+  var gg=groups[gid]||{};mqttSendTopic(topic,{t:"gmailbox",gid:gid,name:myName,msgs:msgs,gname:gg.name,gts:gg.nameTs||0},true);sbPublishGroup(gid,msgs);
 }
 function sendGroupPayload(payload,localMsg){
   var gid=activeGroup;localMsg.fromName=myName;localMsg.status="terkirim";
@@ -706,6 +720,7 @@ function sendGroupPayload(payload,localMsg){
 var gChunkBuf={};
 function onGroupBox(from,d){
   if(!d.gid||!groups[d.gid])return;
+  if(d.gname)applyGroupName(d.gid,d.gname,d.gts||0,d.name);
   if(!groupMembers[d.gid])groupMembers[d.gid]={};
   groupMembers[d.gid][from]={name:d.name||"Anggota",last:Date.now()};
   (d.msgs||[]).forEach(function(m){
@@ -719,6 +734,7 @@ function onGroupBox(from,d){
 }
 function onGroupData(from,d){
   if(!d||!d.gid||!groups[d.gid])return;
+  if(d.gname)applyGroupName(d.gid,d.gname,d.gts||0,d.name);
   if(!groupMembers[d.gid])groupMembers[d.gid]={};
   groupMembers[d.gid][from]={name:d.name||"Anggota",last:Date.now()};
   if(d.t==="gping"){updateGroupStatus();return}
@@ -743,6 +759,32 @@ function onGroupData(from,d){
   }
   updateGroupStatus();
 }
+/* edit nama grup: tersebar lewat kotak surat, menang yang paling baru */
+function applyGroupName(gid,name,ts,fromName){
+  var g=groups[gid];if(!g||!name||!(ts>(g.nameTs||0)))return false;
+  g.name=name;g.nameTs=ts;g.last=Date.now();persist();renderGroups();
+  if(activeGroup===gid){$("chatName").textContent=name;sysMsg("✏️ Nama grup diubah"+(fromName?" oleh "+fromName:"")+" jadi \""+name+"\"")}
+  else toast("👥 Nama grup diubah jadi \""+name+"\"");
+  return true;
+}
+$("editGrpBtn").onclick=function(){
+  if(!activeGroup)return;
+  $("renameGrpIn").value=groups[activeGroup]?groups[activeGroup].name:"";
+  $("renameGrpModal").style.display="flex";
+  setTimeout(function(){$("renameGrpIn").focus();$("renameGrpIn").select()},50);
+};
+$("renameGrpCancelBtn").onclick=function(){$("renameGrpModal").style.display="none"};
+$("renameGrpSaveBtn").onclick=function(){
+  var gid=activeGroup,name=$("renameGrpIn").value.trim();
+  if(!gid)return;
+  if(!name){toast("Nama grup tidak boleh kosong 😊");return}
+  $("renameGrpModal").style.display="none";
+  if(groups[gid]&&groups[gid].name===name)return;
+  applyGroupName(gid,name,Date.now(),null);
+  publishGroupBox(gid);groupPing(gid);
+  toast("Nama grup jadi \""+name+"\" ✏️");
+};
+$("renameGrpIn").addEventListener("keydown",function(e){if(e.key==="Enter")$("renameGrpSaveBtn").click()});
 /* undangan grup */
 var inviteGroupShown=null;
 function showGroupInvite(gid){
@@ -1059,10 +1101,10 @@ function sbPublishMailbox(to,msgs){sbWrite(to,function(st){var b=st.boxes[myId]|
 function sbPublishAck(to){sbWrite(to,function(st){var b=st.boxes[myId]||{};b.name=myName;b.acks=ackedSent[to]||[];b.ts=Date.now();st.boxes[myId]=b})}
 function sbSignal(to,sig){if(!to||to===myId)return;sig.id="s"+Date.now().toString(36)+rand(8);sig.ts=Date.now();sig.name=myName;sbWrite(to,function(st){var b=st.boxes[myId]||{};b.name=myName;b.calls=(b.calls||[]).concat([sig]).slice(-20);b.ts=Date.now();st.boxes[myId]=b})}
 function sbHello(to){if(!to||to===myId)return;sbWrite(to,function(st){var b=st.boxes[myId]||{};b.name=myName;b.hello=Date.now();st.boxes[myId]=b})}
-function sbPublishGroup(gid,msgs){sbWrite("grup:"+gid,function(st){var b=st.boxes[myId]||{};b.name=myName;b.msgs=msgs;b.ping=Date.now();st.boxes[myId]=b})}
+function sbPublishGroup(gid,msgs){var g=groups[gid]||{};sbWrite("grup:"+gid,function(st){var b=st.boxes[myId]||{};b.name=myName;b.msgs=msgs;b.ping=Date.now();if(g.name){b.gname=g.name;b.gts=g.nameTs||0}st.boxes[myId]=b})}
 function sbProcessBox(from,b,gid){
   if(!b||from===myId)return;
-  if(gid){if(b.msgs&&b.msgs.length)onGroupBox(from,{gid:gid,name:b.name,msgs:b.msgs});else if(b.ping)onGroupData(from,{t:"gping",gid:gid,name:b.name});return}
+  if(gid){if(b.gname)applyGroupName(gid,b.gname,b.gts||0,b.name);if(b.msgs&&b.msgs.length)onGroupBox(from,{gid:gid,name:b.name,msgs:b.msgs});else if(b.ping)onGroupData(from,{t:"gping",gid:gid,name:b.name});return}
   if(b.hello&&sbSeenHello[from]!==b.hello){sbSeenHello[from]=b.hello;lastSeen[from]=Date.now();addContact(from,b.name);renderContacts();updateChatStatus();sbHello(from)}
   if(b.msgs&&b.msgs.length)onMailbox(from,{name:b.name,msgs:b.msgs});
   if(b.acks&&b.acks.length)handleAck(b.acks);
@@ -1084,7 +1126,7 @@ function initSb(){sbPoll();setInterval(sbPoll,1500);
 function start(){
   var vt=$("verTxt");if(vt)vt.textContent=APP_VERSION;
   var alreadyGroup=!!(inviteGroup&&groups[inviteGroup]);
-  if(inviteGroup)joinGroup(inviteGroup,inviteGroupName||"Grup");
+  if(inviteGroup)joinGroup(inviteGroup,inviteGroupName||"Grup",inviteGroupTs);
   renderInvite();renderContacts();renderGroups();initPeer();initMqtt();initSb();
   if(adopted)showNotice("ID lamamu sudah dipindah ke alamat baru ini. Undangan lama tetap mengarah ke kamu, dan pesan yang menunggu akan masuk.");
   else if(onOldOrigin&&!inviteId&&!inviteGroup){
